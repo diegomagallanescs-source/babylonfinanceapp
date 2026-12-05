@@ -234,3 +234,56 @@ button.ti-cat__btn:focus-visible { outline: 2px solid var(--color-gold); outline
 .ti-cat__chevron { display: inline-block; width: 14px; color: var(--color-text-muted); font-size: 11px; }
 .ti-cat__detail { padding: 4px 6px 12px 20px; }
 .ti-cat__detail .ti-txn-list { max-height: 360px; overflow-y: auto; }
+
+/* ═══════════════════════════════════════════════════════
+   PHONE LAYOUT (≤ 768px) — one card per row, week label above a full-width bar.
+   Inside the media query, so desktop is unchanged.
+═══════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  .ti-page { padding: 16px 14px 32px; gap: 14px; }
+
+  .ti-header { flex-wrap: wrap; gap: 8px; }
+  .ti-title { font-size: 20px; }
+
+  /* Every stat card gets its own row (no 2-then-1 pairs). */
+  .ti-grid,
+  .ti-grid--balances { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ti-card { padding: 16px 18px; }
+  .ti-card__value { font-size: 26px; }
+
+  .ti-panel { padding: 16px; }
+  .ti-columns { grid-template-columns: minmax(0, 1fr); }
+
+  /* Detail panels: let the title / total / Close button wrap instead of squeezing. */
+  .ti-detail__header,
+  .ti-week-detail__header { flex-wrap: wrap; gap: 8px; }
+
+  /* Charges: long merchant names wrap, amounts stay on the right. */
+  .ti-txn { align-items: flex-start; }
+  .ti-txn__main { min-width: 0; }
+  .ti-txn__name,
+  .ti-txn__meta { overflow-wrap: anywhere; }
+
+  /* Monthly card header */
+  .ti-month__title { font-size: 17px; }
+  .ti-month__total { font-size: 24px; }
+
+  /* Week rows: "Dec 1–5 ........ $698.18 of $3,000" on top, the bar spanning the whole width underneath. */
+  .ti-week {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label amount"
+      "track track";
+    row-gap: 8px;
+    column-gap: 12px;
+    align-items: baseline;
+  }
+  .ti-week__label  { grid-area: label; font-size: 14px; }
+  .ti-week__amount { grid-area: amount; grid-column: auto; text-align: right; font-size: 14px; }
+  .ti-week__track  { grid-area: track; height: 16px; }
+  button.ti-week { padding: 10px; margin: -10px; }
+
+  /* Categories */
+  .ti-cat__row { gap: 12px; }
+  .ti-cat__detail { padding-left: 8px; }
+}

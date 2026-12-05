@@ -87,17 +87,41 @@ function ThemeToggle() {
 }
 
 export function Layout() {
+  // Phone-width only: the nav collapses behind a hamburger. On desktop the button is hidden by CSS
+  // and the nav is always shown, so this state has no visible effect there.
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <div className="app-shell">
       <header className="app-header">
+        <button
+          type="button"
+          className="app-header__menu-btn"
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
+          aria-controls="app-nav"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            {menuOpen ? (
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            ) : (
+              <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            )}
+          </svg>
+        </button>
+
         <div className="app-header__brand">✦ Babylon</div>
 
-        <nav className="app-header__nav">
+        {menuOpen && <div className="app-header__backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+
+        <nav id="app-nav" className={`app-header__nav${menuOpen ? ' app-header__nav--open' : ''}`}>
           {NAV.map(({ to, label, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
+              onClick={() => setMenuOpen(false)}
               className={({ isActive }) => `header-nav-item${isActive ? ' header-nav-item--active' : ''}`}
             >
               {label}
