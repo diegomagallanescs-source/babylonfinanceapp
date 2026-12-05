@@ -64,8 +64,30 @@ public record PlaidCategorySpendDto
 {
     public string Category { get; init; } = string.Empty;
     public decimal Total { get; init; }
-    /// <summary>Share of the last-30-days spending, 0–1.</summary>
+    /// <summary>Share of this month's spending so far, 0–1.</summary>
     public decimal Share { get; init; }
+}
+
+public enum MonthWeekState
+{
+    /// <summary>The week has fully ended; Spent is final.</summary>
+    Past,
+    /// <summary>Today falls inside this week; Spent is so far.</summary>
+    Current,
+    /// <summary>The week hasn't started; Spent is 0 and there is nothing to show yet.</summary>
+    Future
+}
+
+/// <summary>One Sunday–Saturday slice of the current month (the first and last slices can be partial).</summary>
+public record MonthWeekDto
+{
+    public DateOnly StartDate { get; init; }
+    public DateOnly EndDate { get; init; }
+    /// <summary>Counted charges that fall inside this week (never from neighbouring months).</summary>
+    public decimal Spent { get; init; }
+    /// <summary>This week's slice of the monthly budget: a fixed amount for the first week, the rest split evenly.</summary>
+    public decimal Target { get; init; }
+    public MonthWeekState State { get; init; }
 }
 
 public record TodayInsightsResponseDto
@@ -86,6 +108,18 @@ public record TodayInsightsResponseDto
     /// <summary>MonthlyBudget − SpentThisMonth. Negative means over budget.</summary>
     public decimal LeftToSpend { get; init; }
 
+    /// <summary>
+    /// Where the month lands if the rest of it goes to plan: actual spend for finished weeks, the larger of
+    /// actual and target for the current week, and the full target for weeks still to come.
+    /// </summary>
+    public decimal ProjectedMonthTotal { get; init; }
+    /// <summary>True when ProjectedMonthTotal does not exceed MonthlyBudget.</summary>
+    public bool OnTrack { get; init; }
+    /// <summary>Sunday–Saturday slices of the current month only — nothing from neighbouring months.</summary>
+    public IReadOnlyList<MonthWeekDto> MonthWeeks { get; init; } = [];
+    /// <summary>Every counted charge from the 1st through today, newest first.</summary>
+    public IReadOnlyList<PlaidTransactionDto> MonthTransactions { get; init; } = [];
+
     public decimal TodaySpending { get; init; }
     public decimal Last7DaysSpending { get; init; }
     public decimal Last30DaysSpending { get; init; }
@@ -95,8 +129,11 @@ public record TodayInsightsResponseDto
     public decimal Last30DaysIncome { get; init; }
 
     public IReadOnlyList<PlaidTransactionDto> TodayTransactions { get; init; } = [];
-    public IReadOnlyList<PlaidTransactionDto> RecentTransactions { get; init; } = [];
-    public IReadOnlyList<PlaidCategorySpendDto> TopCategories { get; init; } = [];
+    /// <summary>
+    /// Every category with spending from the 1st through today, biggest first. Totals add up to
+    /// SpentThisMonth; the charges inside a category are the MonthTransactions with the same Category.
+    /// </summary>
+    public IReadOnlyList<PlaidCategorySpendDto> MonthCategories { get; init; } = [];
     public IReadOnlyList<PlaidAccountDto> Accounts { get; init; } = [];
     public IReadOnlyList<PlaidItemStatusDto> Items { get; init; } = [];
 }

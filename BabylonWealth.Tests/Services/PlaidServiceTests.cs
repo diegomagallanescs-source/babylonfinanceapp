@@ -220,6 +220,43 @@ public class PlaidServiceTests
     }
 
     [Fact]
+    public async Task GetTodayInsightsAsync_MonthAndTodayLists_ContainOnlyCountedCharges()
+    {
+        GivenBank(Item(), [Checking(1000m)],
+        [
+            Txn(15m, Today, "FOOD_AND_DRINK"),
+            Txn(25m, new DateOnly(2026, 12, 2), "GENERAL_MERCHANDISE"),
+            Txn(900m, Today, "TRANSFER_OUT"),                                   // internal move
+            Txn(-2000m, Today, "INCOME"),                                       // money in
+            Txn(60m, new DateOnly(2026, 11, 30), "TRAVEL")                      // last month
+        ]);
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today);
+
+        Assert.Equal(15m, Assert.Single(result.TodayTransactions).Amount);
+        Assert.Equal([15m, 25m], result.MonthTransactions.Select(t => t.Amount));
+        Assert.Equal(result.SpentThisMonth, result.MonthTransactions.Sum(t => t.Amount));
+    }
+
+    [Fact]
+    public async Task GetTodayInsightsAsync_ReturnsWeeklyPlanForTheCurrentMonthOnly()
+    {
+        GivenBank(Item(), [Checking(1000m)],
+        [
+            Txn(100m, new DateOnly(2026, 12, 3), "FOOD_AND_DRINK"),
+            Txn(500m, new DateOnly(2026, 11, 29), "TRAVEL")
+        ]);
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today);
+
+        Assert.Equal(5, result.MonthWeeks.Count);
+        Assert.Equal(100m, result.MonthWeeks[0].Spent);
+        Assert.Equal([3000m, 1000m, 1000m, 1000m, 1000m], result.MonthWeeks.Select(w => w.Target));
+        Assert.Equal(7000m, result.ProjectedMonthTotal); // week 1 is still expected to reach its $3,000 target
+        Assert.True(result.OnTrack);
+    }
+
+    [Fact]
     public async Task GetTodayInsightsAsync_LeftToSpend_GoesNegativeWhenOverBudget()
     {
         GivenBank(Item(), [Checking(1000m)], [Txn(7250m, Today, "GENERAL_MERCHANDISE")]);
@@ -256,19 +293,62 @@ public class PlaidServiceTests
     }
 
     [Fact]
-    public async Task GetTodayInsightsAsync_TopCategories_AreRankedWithShares()
+    public async Task GetTodayInsightsAsync_MonthCategories_AreRankedWithShareOfTheMonth()
     {
         GivenBank(Item(), [Checking(0m)],
         [
             Txn(75m, Today, "FOOD_AND_DRINK"),
-            Txn(25m, Today, "TRAVEL")
+            Txn(25m, new DateOnly(2026, 12, 1), "TRAVEL")
         ]);
 
         var result = await _service.GetTodayInsightsAsync(_userId, Today);
 
-        Assert.Equal("Food and drink", result.TopCategories[0].Category);
-        Assert.Equal(0.75m, result.TopCategories[0].Share);
-        Assert.Equal("Travel", result.TopCategories[1].Category);
+        Assert.Equal("Food and drink", result.MonthCategories[0].Category);
+        Assert.Equal(0.75m, result.MonthCategories[0].Share);
+        Assert.Equal("Travel", result.MonthCategories[1].Category);
+    }
+
+    [Fact]
+    public async Task GetTodayInsightsAsync_MonthCategories_CoverTheCurrentMonthOnlyAndAddUpToTheMonth()
+    {
+        GivenBank(Item(), [Checking(0m)],
+        [
+            Txn(10m, Today, "FOOD_AND_DRINK"),
+            Txn(20m, Today, "TRAVEL"),
+            Txn(30m, Today, "RENT_AND_UTILITIES"),
+            Txn(40m, Today, "ENTERTAINMENT"),
+            Txn(50m, Today, "PERSONAL_CARE"),
+            Txn(60m, Today, "GENERAL_MERCHANDISE"),
+            Txn(70m, Today, null!),                                // uncategorised → "Other"
+            Txn(999m, new DateOnly(2026, 11, 30), "TRAVEL"),       // last month — excluded
+            Txn(500m, Today, "TRANSFER_OUT")                       // internal move — excluded
+        ]);
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today);
+
+        // All seven categories show — not just a top five — so the breakdown sums to the month.
+        Assert.Equal(7, result.MonthCategories.Count);
+        Assert.Equal("Other", result.MonthCategories[0].Category);
+        Assert.Equal(result.SpentThisMonth, result.MonthCategories.Sum(c => c.Total));
+        Assert.Equal(280m, result.SpentThisMonth);
+    }
+
+    [Fact]
+    public async Task GetTodayInsightsAsync_EachCategoryTotalEqualsItsMonthTransactions()
+    {
+        GivenBank(Item(), [Checking(0m)],
+        [
+            Txn(1200m, new DateOnly(2026, 12, 1), "RENT_AND_UTILITIES"),
+            Txn(85m, new DateOnly(2026, 12, 3), "RENT_AND_UTILITIES"),
+            Txn(40m, Today, "FOOD_AND_DRINK")
+        ]);
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today);
+
+        // The category drill-down in the UI filters MonthTransactions by label, so these must agree.
+        foreach (var c in result.MonthCategories)
+            Assert.Equal(c.Total, result.MonthTransactions.Where(t => t.Category == c.Category).Sum(t => t.Amount));
+        Assert.Equal("Rent and utilities", result.MonthCategories[0].Category);
     }
 
     [Fact]

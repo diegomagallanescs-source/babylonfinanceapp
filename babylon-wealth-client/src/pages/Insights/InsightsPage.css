@@ -121,3 +121,116 @@
   .ti-grid, .ti-grid--balances { grid-template-columns: repeat(2, 1fr); }
   .ti-columns { grid-template-columns: 1fr; }
 }
+
+/* ── Clickable stat cards ────────────────────────────────── */
+button.ti-card {
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ti-card--clickable:hover { border-color: var(--color-border-glow); }
+.ti-card--clickable:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+.ti-card--active { border-color: var(--color-gold); background: var(--color-bg-elevated); }
+.ti-card__label { display: flex; align-items: center; justify-content: space-between; }
+.ti-card__chevron { color: var(--color-text-muted); font-size: 12px; }
+
+/* ── Detail panel under a row ────────────────────────────── */
+.ti-detail { gap: 10px; border-color: var(--color-border-glow); }
+.ti-detail__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ti-detail__right { display: flex; align-items: center; gap: 12px; }
+.ti-detail__total { font-family: var(--font-display); font-weight: 700; color: var(--color-text); font-size: 18px; }
+.ti-detail .ti-txn-list { max-height: 420px; overflow-y: auto; }
+
+/* ── Monthly spending card ───────────────────────────────── */
+.ti-month { gap: 12px; }
+.ti-month__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ti-month__heading { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ti-month__title { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin: 0; color: var(--color-text); }
+.ti-month__total { font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--color-text); }
+.ti-month__total-label { color: var(--color-text-muted); font-size: 13px; }
+.ti-month__projection { margin: 0; font-size: 14px; }
+.ti-month__note { margin: 0; font-size: 12px; color: var(--color-text-muted); }
+
+.ti-status {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ti-status--good { background: var(--color-positive-dim); color: var(--color-positive); }
+.ti-status--bad { background: var(--color-negative-dim); color: var(--color-negative); }
+
+.ti-weeks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ti-week { display: grid; grid-template-columns: 96px 1fr 170px; align-items: center; gap: 14px; }
+.ti-week__label { font-size: 13px; color: var(--color-text-sub); }
+.ti-week__amount { font-size: 14px; color: var(--color-text); text-align: right; font-variant-numeric: tabular-nums; }
+.ti-week--future .ti-week__amount { color: var(--color-text-muted); }
+.ti-week__track { position: relative; height: 18px; background: var(--color-bg-elevated); border-radius: 999px; overflow: hidden; }
+.ti-week__fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--color-river); }
+/* Spent more than the week's target: the bar is full and turns red. */
+.ti-week__fill--over { background: var(--color-negative); }
+
+@media (max-width: 900px) {
+  .ti-week { grid-template-columns: 80px 1fr; }
+  .ti-week__amount { grid-column: 1 / -1; text-align: left; }
+}
+
+/* ── Week bars are clickable ─────────────────────────────── */
+.ti-weeks > li { display: block; }
+.ti-week { display: grid; grid-template-columns: 96px 1fr 170px; align-items: center; gap: 14px; }
+button.ti-week {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  margin: -6px -8px;
+  box-sizing: content-box;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+button.ti-week:hover { background: var(--color-bg-elevated); }
+button.ti-week:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+.ti-week--selected, button.ti-week--selected:hover { background: var(--color-bg-elevated); border-color: var(--color-gold); }
+.ti-week--selected .ti-week__label { color: var(--color-text); font-weight: 600; }
+.ti-week--future { cursor: default; }
+
+.ti-week-detail {
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ti-week-detail__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ti-week-detail__title { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin: 0; color: var(--color-text); }
+.ti-week-detail__count { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
+.ti-week-detail .ti-txn-list { max-height: 360px; overflow-y: auto; }
+
+/* ── Category drill-down ─────────────────────────────────── */
+.ti-cat { padding: 0; border-bottom: 1px solid var(--color-border); }
+.ti-cat:last-child { border-bottom: none; }
+button.ti-cat__btn {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 10px 6px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+button.ti-cat__btn:hover, button.ti-cat__btn--open { background: var(--color-bg-elevated); }
+button.ti-cat__btn:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+.ti-cat__chevron { display: inline-block; width: 14px; color: var(--color-text-muted); font-size: 11px; }
+.ti-cat__detail { padding: 4px 6px 12px 20px; }
+.ti-cat__detail .ti-txn-list { max-height: 360px; overflow-y: auto; }
