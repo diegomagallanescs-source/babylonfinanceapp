@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
@@ -24,6 +24,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** The Today page used to live at /insights. Old links and OAuth returns keep working, query string included. */
+function RedirectToToday() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: '/', search }} replace />;
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -36,8 +42,9 @@ function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route index             element={<RiverPage />} />
-        <Route path="insights"   element={<InsightsPage />} />
+        <Route index             element={<InsightsPage />} />
+        <Route path="portfolio"  element={<RiverPage />} />
+        <Route path="insights"   element={<RedirectToToday />} />
         <Route path="accounting" element={<AccountingPage />} />
         <Route path="money-in"   element={<MoneyInPage />} />
         <Route path="money-out"  element={<MoneyOutPage />} />

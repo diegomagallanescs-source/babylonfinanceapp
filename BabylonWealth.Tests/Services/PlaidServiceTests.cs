@@ -138,6 +138,68 @@ public class PlaidServiceTests
         await Assert.ThrowsAsync<NotFoundException>(() => _service.RemoveItemAsync(_userId, Guid.NewGuid()));
     }
 
+    // ── Balance summary (feeds the daily snapshot) ────────────
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_SumsCashCardsAndLoansIntoANetBalance()
+    {
+        var mortgage = new PlaidAccount("acc-loan", "Mortgage", null, "9999", "loan", "mortgage", 250_000m, null, null, "USD");
+        GivenBank(Item(), [Checking(1_000m), Card(300m), mortgage], []);
+
+        var result = await _service.GetBalanceSummaryAsync(_userId);
+
+        Assert.True(result.HasLinkedBanks);
+        Assert.True(result.AllBanksReadable);
+        Assert.Equal(1_000m, result.CashTotal);
+        Assert.Equal(300m, result.CreditOwed);
+        Assert.Equal(250_000m, result.LoanOwed);
+        Assert.Equal(1_000m - 300m - 250_000m, result.NetBalance);
+    }
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_DoesNotFetchTransactions()
+    {
+        GivenBank(Item(), [Checking(1_000m)], []);
+
+        await _service.GetBalanceSummaryAsync(_userId);
+
+        _plaid.Verify(p => p.GetTransactionsAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_WhenABankFails_IsFlaggedNotReadableInsteadOfThrowing()
+    {
+        GivenItems(Item());
+        _plaid.Setup(p => p.GetAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PlaidApiException("login needed", "ITEM_ERROR", "ITEM_LOGIN_REQUIRED"));
+
+        var result = await _service.GetBalanceSummaryAsync(_userId);
+
+        Assert.True(result.HasLinkedBanks);
+        Assert.False(result.AllBanksReadable);
+    }
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_WithNoBanks_ReportsNoLinkedBanksWithoutCallingPlaid()
+    {
+        GivenItems();
+
+        var result = await _service.GetBalanceSummaryAsync(_userId);
+
+        Assert.False(result.HasLinkedBanks);
+        _plaid.Verify(p => p.GetAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task HasLinkedBanksAsync_CountsOnlyBanksFromTheCurrentEnvironment()
+    {
+        GivenItems(Item(env: "sandbox"));
+        Assert.False(await _service.HasLinkedBanksAsync(_userId));
+
+        GivenItems(Item(env: "sandbox"), Item(env: "production"));
+        Assert.True(await _service.HasLinkedBanksAsync(_userId));
+    }
+
     // ── GetTodayInsightsAsync ─────────────────────────────────
 
     [Fact]

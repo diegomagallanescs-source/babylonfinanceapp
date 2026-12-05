@@ -26,6 +26,25 @@ public enum PlaidItemHealth
     Error
 }
 
+/// <summary>
+/// Cash, card and loan balances summed across every linked bank — the inputs to a daily snapshot.
+/// Cards and loans are amounts OWED (positive).
+/// </summary>
+public record PlaidBalanceSummaryDto
+{
+    public bool HasLinkedBanks { get; init; }
+    /// <summary>
+    /// False if any linked bank failed to load (e.g. it needs a re-login). The totals are then incomplete,
+    /// so callers must not record them as a real net balance.
+    /// </summary>
+    public bool AllBanksReadable { get; init; }
+    public decimal CashTotal { get; init; }
+    public decimal CreditOwed { get; init; }
+    public decimal LoanOwed { get; init; }
+    /// <summary>Cash − credit cards owed − loans owed.</summary>
+    public decimal NetBalance => CashTotal - CreditOwed - LoanOwed;
+}
+
 public record PlaidItemStatusDto
 {
     public Guid ItemId { get; init; }

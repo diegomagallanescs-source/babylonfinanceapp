@@ -14,13 +14,15 @@ namespace BabylonWealth.Core.Interfaces.Services;
 public interface ISnapshotService
 {
     /// <summary>
-    /// Computes the current net worth and writes a NetWorthSnapshot record.
+    /// Reads balances from the user's linked banks (Plaid) and writes a NetWorthSnapshot of
+    /// cash − credit cards owed − loans owed.
     /// Idempotent — skips if a snapshot was already taken today (same UTC date).
+    /// Throws ValidationException if no bank is linked or any linked bank can't be read.
     /// </summary>
     Task<NetWorthSnapshot> TakeSnapshotAsync(Guid userId);
 
     /// <summary>
-    /// Returns true if no snapshot has been taken today (UTC date).
+    /// Returns true if the user has a linked bank and no snapshot has been taken today (UTC date).
     /// Called by SnapshotBackgroundService on every 6-hour tick.
     /// </summary>
     Task<bool> ShouldTakeSnapshotAsync(Guid userId);

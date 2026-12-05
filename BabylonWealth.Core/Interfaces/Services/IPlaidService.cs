@@ -17,6 +17,15 @@ public interface IPlaidService
     /// <summary>Revokes the Item at Plaid and soft-deletes it locally.</summary>
     Task RemoveItemAsync(Guid userId, Guid id);
 
+    /// <summary>True if the user has at least one linked bank in the current Plaid environment (database only — no Plaid call).</summary>
+    Task<bool> HasLinkedBanksAsync(Guid userId);
+
+    /// <summary>
+    /// Current cash, credit-card and loan balances across all linked banks. Uses Plaid's accounts call only
+    /// (no transactions), so it is cheap enough to run daily from a background job.
+    /// </summary>
+    Task<PlaidBalanceSummaryDto> GetBalanceSummaryAsync(Guid userId);
+
     /// <summary>
     /// Live snapshot of today across all linked banks: balances, today's spending, 30-day pace, top categories.
     /// Nothing is persisted — it is computed from Plaid on each call.

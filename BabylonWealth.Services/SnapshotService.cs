@@ -1,5 +1,6 @@
 using BabylonWealth.Core.DTOs.Responses;
 using BabylonWealth.Core.Entities;
+using BabylonWealth.Core.Exceptions;
 using BabylonWealth.Core.Interfaces.Repositories;
 using BabylonWealth.Core.Interfaces.Services;
 
@@ -7,15 +8,19 @@ namespace BabylonWealth.Services;
 
 public class SnapshotService : ISnapshotService
 {
-    private readonly INetWorthService _netWorthService;
+    private readonly IPlaidService _plaidService;
     private readonly INetWorthRepository _netWorthRepo;
 
-    public SnapshotService(INetWorthService netWorthService, INetWorthRepository netWorthRepo)
+    public SnapshotService(IPlaidService plaidService, INetWorthRepository netWorthRepo)
     {
-        _netWorthService = netWorthService;
+        _plaidService = plaidService;
         _netWorthRepo = netWorthRepo;
     }
 
+    /// <summary>
+    /// Records today's balance from the linked banks: cash − credit cards owed − loans owed.
+    /// Property equity and manually entered accounts are not part of it.
+    /// </summary>
     public async Task<NetWorthSnapshot> TakeSnapshotAsync(Guid userId)
     {
         var lastDate = await _netWorthRepo.GetLastSnapshotDateAsync(userId);
@@ -25,23 +30,36 @@ public class SnapshotService : ISnapshotService
             return existing!;
         }
 
-        var nw = await _netWorthService.ComputeAsync(userId);
+        var balances = await _plaidService.GetBalanceSummaryAsync(userId);
 
+        if (!balances.HasLinkedBanks)
+            throw new ValidationException("No bank is linked. Connect one on the Today tab to start daily snapshots.");
+
+        // A bank that can't be read would leave its cash/debt out and record a wrong total, which would
+        // then sit in the history permanently. Better to skip the day than to store a misleading point.
+        if (!balances.AllBanksReadable)
+            throw new ValidationException(
+                "A linked bank couldn't be read (it may need you to log in again), so no snapshot was taken.");
+
+        var net = balances.NetBalance;
         var snapshot = NetWorthSnapshot.Create(
             userId,
-            nw.LiquidNetWorth,
-            nw.TotalNetWorth,
-            nw.TotalAssets,
-            nw.TotalLiabilities,
-            nw.TotalCreditUsed,
-            nw.TotalCreditLimit,
-            nw.PendingItemsNet);
+            liquidNetWorth: net,
+            totalNetWorth: net,                      // no property equity in the bank-based balance
+            totalAssets: balances.CashTotal,
+            totalLiabilities: balances.CreditOwed + balances.LoanOwed,
+            totalCreditUsed: balances.CreditOwed,
+            totalCreditLimit: 0m,
+            totalPending: 0m);
 
         return await _netWorthRepo.CreateAsync(snapshot);
     }
 
     public async Task<bool> ShouldTakeSnapshotAsync(Guid userId)
     {
+        // Nothing to snapshot without a linked bank — and no point retrying Plaid every tick for those users.
+        if (!await _plaidService.HasLinkedBanksAsync(userId)) return false;
+
         var lastDate = await _netWorthRepo.GetLastSnapshotDateAsync(userId);
         if (lastDate is null) return true;
         return lastDate.Value.Date < DateTime.UtcNow.Date;
