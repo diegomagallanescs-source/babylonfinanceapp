@@ -1,3 +1,4 @@
+using BabylonWealth.Core.Exceptions;
 using BabylonWealth.Core.Interfaces.Services;
 using BabylonWealth.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -67,6 +68,11 @@ public class SnapshotBackgroundService : BackgroundService
 
             await snapshotService.TakeSnapshotAsync(userId);
             _logger.LogInformation("Daily net worth snapshot taken for user {UserId}.", userId);
+        }
+        catch (ValidationException ex)
+        {
+            // Expected, recoverable: a bank needs a re-login or isn't readable right now. The next tick retries.
+            _logger.LogWarning("Daily snapshot skipped for user {UserId}: {Reason}", userId, ex.Message);
         }
         catch (Exception ex)
         {

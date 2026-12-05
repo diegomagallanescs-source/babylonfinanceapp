@@ -78,6 +78,20 @@ public class PlaidController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Net worth for the Portfolio page, from linked banks only: cash − credit cards owed − loans owed.
+    /// Same formula as the daily snapshots, so the headline always matches the chart's newest point.
+    /// </summary>
+    /// <response code="200">Net worth plus whether a bank is linked and whether every bank could be read.</response>
+    /// <response code="401">Missing or invalid JWT.</response>
+    [HttpGet("networth")]
+    [ProducesResponseType(typeof(PlaidNetWorthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PlaidNetWorthResponseDto>> GetNetWorth()
+    {
+        return Ok(await _plaidService.GetNetWorthAsync(GetUserId()));
+    }
+
     /// <summary>Today across all linked banks: balances, today's spending, 30-day pace, top categories.</summary>
     /// <param name="date">The user's local date (yyyy-MM-dd). Defaults to today in UTC.</param>
     /// <response code="200">Live insights computed from Plaid.</response>

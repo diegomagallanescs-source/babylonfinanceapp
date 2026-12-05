@@ -1,5 +1,6 @@
 using BabylonWealth.Core.DTOs.Responses;
 using BabylonWealth.Core.Entities;
+using BabylonWealth.Core.Exceptions;
 using BabylonWealth.Core.Interfaces.Repositories;
 using BabylonWealth.Core.Interfaces.Services;
 using BabylonWealth.Services;
@@ -9,17 +10,32 @@ namespace BabylonWealth.Tests.Services;
 
 public class SnapshotServiceTests
 {
-    private readonly Mock<INetWorthService>    _netWorthServiceMock = new();
+    private readonly Mock<IPlaidService>       _plaidMock           = new();
     private readonly Mock<INetWorthRepository> _netWorthRepoMock    = new();
     private readonly SnapshotService           _service;
     private readonly Guid                      _userId = Guid.NewGuid();
 
     public SnapshotServiceTests()
     {
+        // Default: the user has a linked bank. Tests that need otherwise override this.
+        _plaidMock.Setup(p => p.HasLinkedBanksAsync(_userId)).ReturnsAsync(true);
+
         _service = new SnapshotService(
-            _netWorthServiceMock.Object,
+            _plaidMock.Object,
             _netWorthRepoMock.Object);
     }
+
+    private void GivenBalances(decimal cash, decimal credit, decimal loans, bool hasBanks = true, bool readable = true) =>
+        _plaidMock
+            .Setup(p => p.GetBalanceSummaryAsync(_userId))
+            .ReturnsAsync(new PlaidBalanceSummaryDto
+            {
+                HasLinkedBanks = hasBanks,
+                AllBanksReadable = readable,
+                CashTotal = cash,
+                CreditOwed = credit,
+                LoanOwed = loans
+            });
 
     // ── TakeSnapshotAsync ─────────────────────────────────────────────────────
 
@@ -40,6 +56,7 @@ public class SnapshotServiceTests
 
         Assert.Equal(existing.Id, result.Id);
         _netWorthRepoMock.Verify(r => r.CreateAsync(It.IsAny<NetWorthSnapshot>()), Times.Never);
+        _plaidMock.Verify(p => p.GetBalanceSummaryAsync(It.IsAny<Guid>()), Times.Never); // no needless Plaid call
     }
 
     [Fact]
@@ -48,19 +65,7 @@ public class SnapshotServiceTests
         _netWorthRepoMock
             .Setup(r => r.GetLastSnapshotDateAsync(_userId))
             .ReturnsAsync((DateTime?)null);
-
-        _netWorthServiceMock
-            .Setup(s => s.ComputeAsync(_userId))
-            .ReturnsAsync(new NetWorthResponseDto
-            {
-                LiquidNetWorth   = 40_000m,
-                TotalNetWorth    = 70_000m,
-                TotalAssets      = 90_000m,
-                TotalLiabilities = 50_000m,
-                TotalCreditUsed  = 5_000m,
-                TotalCreditLimit = 20_000m,
-                PendingItemsNet  = 1_000m,
-            });
+        GivenBalances(cash: 3_000m, credit: 500m, loans: 0m);
 
         _netWorthRepoMock
             .Setup(r => r.CreateAsync(It.IsAny<NetWorthSnapshot>()))
@@ -72,24 +77,12 @@ public class SnapshotServiceTests
     }
 
     [Fact]
-    public async Task TakeSnapshotAsync_NewSnapshot_StoresNetWorthValuesFromComputeAsync()
+    public async Task TakeSnapshotAsync_NewSnapshot_StoresCashMinusCardsMinusLoans()
     {
         _netWorthRepoMock
             .Setup(r => r.GetLastSnapshotDateAsync(_userId))
             .ReturnsAsync((DateTime?)null);
-
-        _netWorthServiceMock
-            .Setup(s => s.ComputeAsync(_userId))
-            .ReturnsAsync(new NetWorthResponseDto
-            {
-                LiquidNetWorth   = 55_000m,
-                TotalNetWorth    = 90_000m,
-                TotalAssets      = 120_000m,
-                TotalLiabilities = 65_000m,
-                TotalCreditUsed  = 8_000m,
-                TotalCreditLimit = 25_000m,
-                PendingItemsNet  = 2_500m,
-            });
+        GivenBalances(cash: 3_227.72m, credit: 52_074.03m, loans: 10_000m);
 
         NetWorthSnapshot? captured = null;
         _netWorthRepoMock
@@ -100,12 +93,37 @@ public class SnapshotServiceTests
         await _service.TakeSnapshotAsync(_userId);
 
         Assert.NotNull(captured);
-        Assert.Equal(_userId,  captured.UserId);
-        Assert.Equal(55_000m,  captured.LiquidNetWorth);
-        Assert.Equal(90_000m,  captured.TotalNetWorth);
-        Assert.Equal(120_000m, captured.TotalAssets);
-        Assert.Equal(65_000m,  captured.TotalLiabilities);
-        Assert.Equal(2_500m,   captured.TotalPending);
+        var expected = 3_227.72m - 52_074.03m - 10_000m; // −58,846.31
+        Assert.Equal(_userId,           captured.UserId);
+        Assert.Equal(expected,          captured.LiquidNetWorth);
+        Assert.Equal(expected,          captured.TotalNetWorth);   // no property equity in the bank-based balance
+        Assert.Equal(3_227.72m,         captured.TotalAssets);
+        Assert.Equal(62_074.03m,        captured.TotalLiabilities);
+        Assert.Equal(52_074.03m,        captured.TotalCreditUsed);
+        Assert.Equal(0m,                captured.TotalPending);
+    }
+
+    [Fact]
+    public async Task TakeSnapshotAsync_WithNoLinkedBanks_ThrowsAndCreatesNothing()
+    {
+        _netWorthRepoMock.Setup(r => r.GetLastSnapshotDateAsync(_userId)).ReturnsAsync((DateTime?)null);
+        GivenBalances(0m, 0m, 0m, hasBanks: false);
+
+        await Assert.ThrowsAsync<ValidationException>(() => _service.TakeSnapshotAsync(_userId));
+
+        _netWorthRepoMock.Verify(r => r.CreateAsync(It.IsAny<NetWorthSnapshot>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TakeSnapshotAsync_WhenABankCannotBeRead_ThrowsInsteadOfRecordingAWrongTotal()
+    {
+        _netWorthRepoMock.Setup(r => r.GetLastSnapshotDateAsync(_userId)).ReturnsAsync((DateTime?)null);
+        // One bank loaded, one didn't: these totals are missing the second bank's money and debt.
+        GivenBalances(cash: 1_000m, credit: 0m, loans: 0m, readable: false);
+
+        await Assert.ThrowsAsync<ValidationException>(() => _service.TakeSnapshotAsync(_userId));
+
+        _netWorthRepoMock.Verify(r => r.CreateAsync(It.IsAny<NetWorthSnapshot>()), Times.Never);
     }
 
     // ── ShouldTakeSnapshotAsync ───────────────────────────────────────────────
@@ -120,6 +138,15 @@ public class SnapshotServiceTests
         var result = await _service.ShouldTakeSnapshotAsync(_userId);
 
         Assert.True(result);
+    }
+
+    [Fact]
+    public async Task ShouldTakeSnapshotAsync_WithNoLinkedBanks_ReturnsFalse()
+    {
+        _plaidMock.Setup(p => p.HasLinkedBanksAsync(_userId)).ReturnsAsync(false);
+        _netWorthRepoMock.Setup(r => r.GetLastSnapshotDateAsync(_userId)).ReturnsAsync((DateTime?)null);
+
+        Assert.False(await _service.ShouldTakeSnapshotAsync(_userId));
     }
 
     [Fact]

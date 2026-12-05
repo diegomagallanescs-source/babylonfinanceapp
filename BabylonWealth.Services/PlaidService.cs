@@ -90,6 +90,52 @@ public class PlaidService : IPlaidService
         await _items.SoftDeleteAsync(id, userId);
     }
 
+    public async Task<bool> HasLinkedBanksAsync(Guid userId) =>
+        (await CurrentEnvironmentItemsAsync(userId)).Count > 0;
+
+    public async Task<PlaidBalanceSummaryDto> GetBalanceSummaryAsync(Guid userId)
+    {
+        var items = await CurrentEnvironmentItemsAsync(userId);
+        if (items.Count == 0) return new PlaidBalanceSummaryDto();
+
+        var loads = await Task.WhenAll(items.Select(LoadAccountsOnlyAsync));
+        var accounts = loads.SelectMany(l => l.Accounts).ToList();
+
+        return new PlaidBalanceSummaryDto
+        {
+            HasLinkedBanks = true,
+            AllBanksReadable = loads.All(l => l.Readable),
+            CashTotal = SumCurrent(accounts, "depository"),
+            CreditOwed = SumCurrent(accounts, "credit"),
+            LoanOwed = SumCurrent(accounts, "loan"),
+            CreditLimitTotal = accounts.Where(a => a.Type == "credit").Sum(a => a.CreditLimit ?? 0m)
+        };
+    }
+
+    public async Task<PlaidNetWorthResponseDto> GetNetWorthAsync(Guid userId)
+    {
+        var b = await GetBalanceSummaryAsync(userId);
+        var net = b.NetBalance;
+
+        return new PlaidNetWorthResponseDto
+        {
+            HasLinkedBanks = b.HasLinkedBanks,
+            AllBanksReadable = b.AllBanksReadable,
+            LiquidNetWorth = net,
+            TotalNetWorth = net, // no property equity in the bank-based figure
+            TotalAssets = b.CashTotal,
+            TotalLiabilities = b.CreditOwed + b.LoanOwed,
+            TotalCreditUsed = b.CreditOwed,
+            TotalCreditLimit = b.CreditLimitTotal,
+            CreditUtilizationPercent = b.CreditLimitTotal > 0
+                ? Math.Round(b.CreditOwed / b.CreditLimitTotal * 100m, 2)
+                : null,
+            PendingItemsNet = 0m,
+            PropertyEquity = 0m,
+            HasProperties = false
+        };
+    }
+
     public async Task<TodayInsightsResponseDto> GetTodayInsightsAsync(Guid userId, DateOnly today)
     {
         var items = await CurrentEnvironmentItemsAsync(userId);
@@ -207,18 +253,7 @@ public class PlaidService : IPlaidService
             var txnsTask = _plaid.GetTransactionsAsync(accessToken, start, end);
             await Task.WhenAll(accountsTask, txnsTask);
 
-            var accounts = accountsTask.Result.Select(a => new PlaidAccountDto
-            {
-                ItemId = item.Id,
-                InstitutionName = item.InstitutionName,
-                AccountId = a.AccountId,
-                Name = a.Name,
-                Mask = a.Mask,
-                Type = a.Type,
-                Subtype = a.Subtype,
-                Current = a.Current,
-                Available = a.Available
-            }).ToList();
+            var accounts = MapAccounts(item, accountsTask.Result);
 
             return new ItemLoad(Status(item, PlaidItemHealth.Ready, null), accounts, txnsTask.Result);
         }
@@ -231,6 +266,35 @@ public class PlaidService : IPlaidService
                 _ => PlaidItemHealth.Error
             };
             return new ItemLoad(Status(item, health, ex.Message), [], []);
+        }
+    }
+
+    private static List<PlaidAccountDto> MapAccounts(PlaidItem item, IEnumerable<PlaidAccount> accounts) =>
+        accounts.Select(a => new PlaidAccountDto
+        {
+            ItemId = item.Id,
+            InstitutionName = item.InstitutionName,
+            AccountId = a.AccountId,
+            Name = a.Name,
+            Mask = a.Mask,
+            Type = a.Type,
+            Subtype = a.Subtype,
+            Current = a.Current,
+            Available = a.Available,
+            CreditLimit = a.CreditLimit
+        }).ToList();
+
+    /// <summary>Accounts only (no transactions). A failing bank reports Readable = false rather than throwing.</summary>
+    private async Task<(bool Readable, List<PlaidAccountDto> Accounts)> LoadAccountsOnlyAsync(PlaidItem item)
+    {
+        try
+        {
+            var accessToken = _protector.Unprotect(item.EncryptedAccessToken);
+            return (true, MapAccounts(item, await _plaid.GetAccountsAsync(accessToken)));
+        }
+        catch (PlaidApiException)
+        {
+            return (false, []);
         }
     }
 

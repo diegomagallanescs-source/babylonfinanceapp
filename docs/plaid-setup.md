@@ -46,9 +46,24 @@ Losing or changing this key makes stored tokens undecryptable (the bank must be 
 
 ## OAuth banks (Chase, Capital One, Wells Fargo…)
 
-These redirect to the bank's own site and back. Set `Plaid__RedirectUri` to `https://<your-vercel-app>/insights`
+These redirect to the bank's own site and back. Set `Plaid__RedirectUri` to `https://<your-vercel-app>/` (the Today page is the home route; the old `/insights` URL redirects to it with the query string kept)
 and register that exact URI in the Plaid dashboard (Developers → API → Allowed redirect URIs).
-The client resumes Link automatically when it lands back on `/insights?oauth_state_id=…`.
+The client resumes Link automatically when it lands back with `?oauth_state_id=…`.
+
+## Daily net worth snapshots (Portfolio chart)
+
+The Portfolio tab's history is built from one snapshot per day, taken automatically by `SnapshotBackgroundService`
+(checks every 6 hours, once per UTC day per user) whether or not the app is open:
+
+`snapshot = cash − credit cards owed − loans owed`, summed across every linked bank (Plaid accounts call only).
+
+- Property equity and manually entered ledger accounts are **not** included; `TotalNetWorth` equals `LiquidNetWorth`.
+- A day is **skipped** (logged as a warning, retried on the next tick) if any linked bank can't be read, e.g. it needs a
+  re-login — so a missing bank never records a wrong total.
+- Users without a linked bank are skipped entirely.
+- Balances come from Plaid's cached `accounts/get`, so they can lag the bank by a few hours.
+- The UTC date decides "today": after ~4–5 pm Pacific the snapshot belongs to the next UTC day.
+- `POST /api/v1/networth/snapshot` takes today's snapshot on demand (same rules).
 
 ## Endpoints
 

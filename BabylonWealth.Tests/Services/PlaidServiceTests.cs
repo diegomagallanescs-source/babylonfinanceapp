@@ -138,6 +138,134 @@ public class PlaidServiceTests
         await Assert.ThrowsAsync<NotFoundException>(() => _service.RemoveItemAsync(_userId, Guid.NewGuid()));
     }
 
+    // ── Balance summary (feeds the daily snapshot) ────────────
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_SumsCashCardsAndLoansIntoANetBalance()
+    {
+        var mortgage = new PlaidAccount("acc-loan", "Mortgage", null, "9999", "loan", "mortgage", 250_000m, null, null, "USD");
+        GivenBank(Item(), [Checking(1_000m), Card(300m), mortgage], []);
+
+        var result = await _service.GetBalanceSummaryAsync(_userId);
+
+        Assert.True(result.HasLinkedBanks);
+        Assert.True(result.AllBanksReadable);
+        Assert.Equal(1_000m, result.CashTotal);
+        Assert.Equal(300m, result.CreditOwed);
+        Assert.Equal(250_000m, result.LoanOwed);
+        Assert.Equal(1_000m - 300m - 250_000m, result.NetBalance);
+    }
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_DoesNotFetchTransactions()
+    {
+        GivenBank(Item(), [Checking(1_000m)], []);
+
+        await _service.GetBalanceSummaryAsync(_userId);
+
+        _plaid.Verify(p => p.GetTransactionsAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_WhenABankFails_IsFlaggedNotReadableInsteadOfThrowing()
+    {
+        GivenItems(Item());
+        _plaid.Setup(p => p.GetAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PlaidApiException("login needed", "ITEM_ERROR", "ITEM_LOGIN_REQUIRED"));
+
+        var result = await _service.GetBalanceSummaryAsync(_userId);
+
+        Assert.True(result.HasLinkedBanks);
+        Assert.False(result.AllBanksReadable);
+    }
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_WithNoBanks_ReportsNoLinkedBanksWithoutCallingPlaid()
+    {
+        GivenItems();
+
+        var result = await _service.GetBalanceSummaryAsync(_userId);
+
+        Assert.False(result.HasLinkedBanks);
+        _plaid.Verify(p => p.GetAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task HasLinkedBanksAsync_CountsOnlyBanksFromTheCurrentEnvironment()
+    {
+        GivenItems(Item(env: "sandbox"));
+        Assert.False(await _service.HasLinkedBanksAsync(_userId));
+
+        GivenItems(Item(env: "sandbox"), Item(env: "production"));
+        Assert.True(await _service.HasLinkedBanksAsync(_userId));
+    }
+
+    // ── Net worth for the Portfolio page ─────────────────────
+
+    [Fact]
+    public async Task GetNetWorthAsync_IsCashMinusCardsMinusLoans_WithMatchingBreakdown()
+    {
+        var mortgage = new PlaidAccount("acc-loan", "Mortgage", null, "9999", "loan", "mortgage", 100_000m, null, null, "USD");
+        GivenBank(Item(), [Checking(1_200m), Card(500m), mortgage], []);
+
+        var nw = await _service.GetNetWorthAsync(_userId);
+
+        Assert.Equal(1_200m - 500m - 100_000m, nw.LiquidNetWorth);
+        Assert.Equal(nw.LiquidNetWorth, nw.TotalNetWorth);     // no property equity
+        Assert.Equal(1_200m, nw.TotalAssets);
+        Assert.Equal(100_500m, nw.TotalLiabilities);
+        Assert.Equal(500m, nw.TotalCreditUsed);
+        Assert.False(nw.HasProperties);
+        Assert.True(nw.HasLinkedBanks);
+        Assert.True(nw.AllBanksReadable);
+    }
+
+    [Fact]
+    public async Task GetNetWorthAsync_ComputesCreditUtilizationFromCardLimits()
+    {
+        // Card(): $5,000 limit. $500 owed → 10%.
+        GivenBank(Item(), [Checking(1_000m), Card(500m)], []);
+
+        var nw = await _service.GetNetWorthAsync(_userId);
+
+        Assert.Equal(5_000m, nw.TotalCreditLimit);
+        Assert.Equal(10m, nw.CreditUtilizationPercent);
+    }
+
+    [Fact]
+    public async Task GetNetWorthAsync_WithoutCreditCards_HasNoUtilization()
+    {
+        GivenBank(Item(), [Checking(1_000m)], []);
+
+        var nw = await _service.GetNetWorthAsync(_userId);
+
+        Assert.Null(nw.CreditUtilizationPercent);
+    }
+
+    [Fact]
+    public async Task GetNetWorthAsync_WithNoBanks_ReportsNotLinked()
+    {
+        GivenItems();
+
+        var nw = await _service.GetNetWorthAsync(_userId);
+
+        Assert.False(nw.HasLinkedBanks);
+        Assert.Equal(0m, nw.LiquidNetWorth);
+    }
+
+    [Fact]
+    public async Task GetNetWorthAsync_WhenABankFails_FlagsTheFiguresAsIncomplete()
+    {
+        GivenItems(Item());
+        _plaid.Setup(p => p.GetAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PlaidApiException("login needed", "ITEM_ERROR", "ITEM_LOGIN_REQUIRED"));
+
+        var nw = await _service.GetNetWorthAsync(_userId);
+
+        Assert.True(nw.HasLinkedBanks);
+        Assert.False(nw.AllBanksReadable);
+    }
+
     // ── GetTodayInsightsAsync ─────────────────────────────────
 
     [Fact]

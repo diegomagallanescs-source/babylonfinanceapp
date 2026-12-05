@@ -4,8 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import './Layout.css';
 
 const NAV = [
-  { to: '/',            label: 'Home',        end: true  },
-  { to: '/insights',    label: 'Today',       end: false },
+  { to: '/',            label: 'Today',       end: true  },
+  { to: '/portfolio',   label: 'Portfolio',   end: false },
   { to: '/accounting',  label: 'Accounting',  end: false },
   { to: '/money-in',    label: 'Money In',    end: false },
   { to: '/money-out',   label: 'Money Out',   end: false },
