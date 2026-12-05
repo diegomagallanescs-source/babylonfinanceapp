@@ -724,6 +724,58 @@ namespace BabylonWealth.Infrastructure.Migrations
                     b.ToTable("PendingItems");
                 });
 
+            modelBuilder.Entity("BabylonWealth.Core.Entities.PlaidItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EncryptedAccessToken")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("InstitutionId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("InstitutionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PlaidItemId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "PlaidItemId");
+
+                    b.ToTable("PlaidItems");
+                });
+
             modelBuilder.Entity("BabylonWealth.Core.Entities.Projection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1373,6 +1425,15 @@ namespace BabylonWealth.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("BabylonWealth.Core.Entities.PendingItem", b =>
+                {
+                    b.HasOne("BabylonWealth.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BabylonWealth.Core.Entities.PlaidItem", b =>
                 {
                     b.HasOne("BabylonWealth.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()

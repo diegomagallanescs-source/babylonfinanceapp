@@ -90,6 +90,25 @@ namespace Babylon.Api
 
             await BankSeeder.SeedAsync(app.Services);
 
+            if (app.Environment.IsDevelopment())
+            {
+                // Dev-only troubleshooting: say WHICH config source supplied each Plaid setting and how long
+                // the value is — never the value itself. Answers "is my secret actually being read?".
+                var root = (IConfigurationRoot)builder.Configuration;
+                foreach (var key in new[] { "Plaid:Environment", "Plaid:ClientId", "Plaid:Secret", "Plaid:TokenEncryptionKey" })
+                {
+                    string? source = null;
+                    string? value = null;
+                    foreach (var provider in root.Providers.Reverse())
+                    {
+                        if (provider.TryGet(key, out var v)) { source = provider.ToString(); value = v; break; }
+                    }
+                    app.Logger.LogInformation("Config {Key}: from {Source}, length {Length}{Shown}",
+                        key, source ?? "NOT SET", value?.Length ?? 0,
+                        key == "Plaid:Environment" ? $", value '{value}'" : string.Empty);
+                }
+            }
+
             app.UseCors("FrontendPolicy");
             app.UseMiddleware<ErrorHandlingMiddleware>();
 

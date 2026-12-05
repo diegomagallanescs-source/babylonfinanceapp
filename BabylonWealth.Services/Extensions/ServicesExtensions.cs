@@ -28,6 +28,7 @@ public static class ServicesExtensions
         services.AddScoped<IStatementImportService, StatementImportService>();
         services.AddScoped<ICheckingStatementImportService, CheckingStatementImportService>();
         services.AddScoped<IProjectionService, ProjectionService>();
+        services.AddScoped<IPlaidService, PlaidService>();
         return services;
     }
 }

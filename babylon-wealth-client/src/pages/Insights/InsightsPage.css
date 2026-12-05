@@ -1,0 +1,123 @@
+.ti-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px 32px;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.ti-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ti-header__right { display: flex; align-items: center; gap: 12px; }
+.ti-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+.ti-subtitle { color: var(--color-text-sub); font-size: 14px; margin-top: 4px; }
+
+.ti-pos { color: var(--color-positive); }
+.ti-neg { color: var(--color-negative); }
+.ti-empty { color: var(--color-text-muted); font-size: 14px; margin: 0; }
+.ti-error { color: var(--color-negative); font-size: 14px; }
+
+/* ── Pills ───────────────────────────────────────────────── */
+.ti-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 8px;
+}
+.ti-pill--pending { background: var(--color-gold-dim); color: var(--color-gold); }
+.ti-pill--sandbox { background: var(--color-gold-dim); color: var(--color-gold); margin-left: 0; }
+
+/* ── Empty / connect hero ────────────────────────────────── */
+.ti-hero {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 40px 32px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.ti-hero h2 { font-family: var(--font-display); font-size: 20px; margin: 0; color: var(--color-text); }
+.ti-hero p { max-width: 520px; margin: 0; color: var(--color-text-sub); font-size: 14px; line-height: 1.6; }
+
+.connect-bank { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.connect-bank__error { color: var(--color-negative); font-size: 13px; max-width: 420px; text-align: center; }
+
+/* ── Stat cards ──────────────────────────────────────────── */
+.ti-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.ti-grid--balances { grid-template-columns: repeat(3, 1fr); }
+.ti-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ti-card__label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-muted); }
+.ti-card__value { font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--color-text); }
+.ti-card__sub { font-size: 12px; color: var(--color-text-sub); }
+.ti-card__sub.ti-neg { color: var(--color-negative); }
+.ti-card__sub.ti-pos { color: var(--color-positive); }
+
+/* ── Panels ──────────────────────────────────────────────── */
+.ti-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ti-panel {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ti-panel__title { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin: 0; color: var(--color-text); }
+.ti-panel__action { display: flex; }
+
+/* ── Lists ───────────────────────────────────────────────── */
+.ti-txn-list, .ti-acct-list, .ti-bank-list, .ti-cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ti-txn, .ti-acct, .ti-bank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.ti-txn:last-child, .ti-acct:last-child, .ti-bank:last-child { border-bottom: none; }
+.ti-txn__name, .ti-acct__name, .ti-bank__name { color: var(--color-text); font-size: 14px; }
+.ti-txn__meta, .ti-acct__meta { color: var(--color-text-muted); font-size: 12px; margin-top: 2px; }
+.ti-txn__amount, .ti-acct__bal { font-variant-numeric: tabular-nums; color: var(--color-text); font-size: 14px; white-space: nowrap; }
+.ti-acct__mask { color: var(--color-text-muted); }
+
+.ti-bank__status { font-size: 12px; margin-top: 2px; color: var(--color-text-muted); }
+.ti-bank__status--ready { color: var(--color-positive); }
+.ti-bank__status--preparing { color: var(--color-gold); }
+.ti-bank__status--reauthrequired, .ti-bank__status--error { color: var(--color-negative); }
+
+/* ── Category bars ───────────────────────────────────────── */
+.ti-cat { padding: 8px 0; }
+.ti-cat__row { display: flex; justify-content: space-between; font-size: 13px; color: var(--color-text); margin-bottom: 6px; }
+.ti-cat__bar { height: 6px; background: var(--color-bg-elevated); border-radius: 999px; overflow: hidden; }
+.ti-cat__fill { height: 100%; background: var(--color-river); border-radius: 999px; }
+
+@media (max-width: 900px) {
+  .ti-page { padding: 20px 16px; }
+  .ti-grid, .ti-grid--balances { grid-template-columns: repeat(2, 1fr); }
+  .ti-columns { grid-template-columns: 1fr; }
+}

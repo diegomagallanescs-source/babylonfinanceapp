@@ -105,6 +105,12 @@ public static class InfrastructureExtensions
         services.AddScoped<ICheckingStatementImportRepository, CheckingStatementImportRepository>();
         services.AddScoped<IProjectionRepository, ProjectionRepository>();
         services.AddScoped<IProjectionSnapshotRepository, ProjectionSnapshotRepository>();
+        services.AddScoped<IPlaidItemRepository, PlaidItemRepository>();
+
+        // ── Plaid ─────────────────────────────────────────────────
+        services.Configure<PlaidOptions>(configuration.GetSection(PlaidOptions.SectionName));
+        services.AddHttpClient<IPlaidClient, PlaidClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton<ITokenProtector, AesGcmTokenProtector>();
 
         return services;
     }
