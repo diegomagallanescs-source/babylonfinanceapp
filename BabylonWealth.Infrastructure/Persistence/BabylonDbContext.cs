@@ -41,6 +41,9 @@ public class BabylonDbContext : IdentityDbContext<ApplicationUser, Microsoft.Asp
     public DbSet<Projection> Projections => Set<Projection>();
     public DbSet<ProjectionSnapshot> ProjectionSnapshots => Set<ProjectionSnapshot>();
 
+    // ── Plaid ────────────────────────────────────────────
+    public DbSet<PlaidItem> PlaidItems => Set<PlaidItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -67,5 +70,6 @@ public class BabylonDbContext : IdentityDbContext<ApplicationUser, Microsoft.Asp
         modelBuilder.Entity<CheckingStatementImport>().HasQueryFilter(e => !e.IsDeleted);
         modelBuilder.Entity<Projection>().HasQueryFilter(e => !e.IsDeleted);
         modelBuilder.Entity<ProjectionSnapshot>().HasQueryFilter(e => !e.IsDeleted);
+        modelBuilder.Entity<PlaidItem>().HasQueryFilter(e => !e.IsDeleted);
     }
 }

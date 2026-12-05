@@ -13,6 +13,7 @@ import { InvestingPage } from './pages/Investing/InvestingPage';
 import { RealEstatePage } from './pages/RealEstate/RealEstatePage';
 import { ProjectionsPage } from './pages/Projections/ProjectionsPage';
 import { ProjectionDetailPage } from './pages/Projections/ProjectionDetailPage';
+import { InsightsPage } from './pages/Insights/InsightsPage';
 
 const queryClient = new QueryClient();
 
@@ -36,6 +37,7 @@ function AppRoutes() {
         }
       >
         <Route index             element={<RiverPage />} />
+        <Route path="insights"   element={<InsightsPage />} />
         <Route path="accounting" element={<AccountingPage />} />
         <Route path="money-in"   element={<MoneyInPage />} />
         <Route path="money-out"  element={<MoneyOutPage />} />

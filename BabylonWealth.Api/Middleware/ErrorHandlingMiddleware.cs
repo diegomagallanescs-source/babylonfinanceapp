@@ -26,6 +26,16 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message }));
         }
+        catch (PlaidApiException ex)
+        {
+            // Plaid rejected the call (bad token, bank needs re-login, rate limit…). Surface its
+            // user-safe message and error code so the client can react; it is not our server failing.
+            logger.LogWarning(ex, "Plaid API error {ErrorType}/{ErrorCode} (request {RequestId})",
+                ex.ErrorType, ex.ErrorCode, ex.RequestId);
+            context.Response.StatusCode = (int)HttpStatusCode.BadGateway;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message, code = ex.ErrorCode }));
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception");
