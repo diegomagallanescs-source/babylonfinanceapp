@@ -42,6 +42,7 @@ public class SnapshotBackgroundService : BackgroundService
         using var scope = _serviceProvider.CreateScope();
         var snapshotService = scope.ServiceProvider.GetRequiredService<ISnapshotService>();
         var budgetSnapshotService = scope.ServiceProvider.GetRequiredService<IMonthlyBudgetSnapshotService>();
+        var spendingHistoryService = scope.ServiceProvider.GetRequiredService<ISpendingHistoryService>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
         var users = userManager.Users.ToList();
@@ -53,6 +54,7 @@ public class SnapshotBackgroundService : BackgroundService
             if (ct.IsCancellationRequested) break;
 
             await TryTakeDailySnapshotAsync(snapshotService, user.Id);
+            await TryCaptureMonthlySpendingAsync(spendingHistoryService, user.Id, DateOnly.FromDateTime(now));
 
             if (isFirstSundayOfMonth)
                 await TryTakeMonthlyBudgetSnapshotAsync(budgetSnapshotService, user.Id, now);
@@ -77,6 +79,29 @@ public class SnapshotBackgroundService : BackgroundService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to take daily snapshot for user {UserId}.", userId);
+        }
+    }
+
+    /// <summary>Saves last month's spending breakdown for the History tab once it is due. Cheap when nothing is due.</summary>
+    private async Task TryCaptureMonthlySpendingAsync(ISpendingHistoryService historyService, Guid userId, DateOnly todayUtc)
+    {
+        try
+        {
+            if (!await historyService.ShouldCaptureAsync(userId, todayUtc)) return;
+
+            var saved = await historyService.CaptureLastMonthAsync(userId, todayUtc);
+            _logger.LogInformation(
+                "Monthly spending history saved for user {UserId} ({Month}/{Year}): {Total}.",
+                userId, saved.Month, saved.Year, saved.TotalSpent);
+        }
+        catch (ValidationException ex)
+        {
+            // Expected, recoverable (a bank needs a re-login). The next tick retries until the month rolls over.
+            _logger.LogWarning("Monthly spending history skipped for user {UserId}: {Reason}", userId, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save monthly spending history for user {UserId}.", userId);
         }
     }
 

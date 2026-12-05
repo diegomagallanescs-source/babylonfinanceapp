@@ -44,6 +44,9 @@ public class BabylonDbContext : IdentityDbContext<ApplicationUser, Microsoft.Asp
     // ── Plaid ────────────────────────────────────────────
     public DbSet<PlaidItem> PlaidItems => Set<PlaidItem>();
 
+    // ── History ──────────────────────────────────────────
+    public DbSet<MonthlySpendingSummary> MonthlySpendingSummaries => Set<MonthlySpendingSummary>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -71,5 +74,6 @@ public class BabylonDbContext : IdentityDbContext<ApplicationUser, Microsoft.Asp
         modelBuilder.Entity<Projection>().HasQueryFilter(e => !e.IsDeleted);
         modelBuilder.Entity<ProjectionSnapshot>().HasQueryFilter(e => !e.IsDeleted);
         modelBuilder.Entity<PlaidItem>().HasQueryFilter(e => !e.IsDeleted);
+        modelBuilder.Entity<MonthlySpendingSummary>().HasQueryFilter(e => !e.IsDeleted);
     }
 }

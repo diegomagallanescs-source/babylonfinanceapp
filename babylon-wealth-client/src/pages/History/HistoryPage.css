@@ -1,0 +1,93 @@
+.hist-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px 32px 48px;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.hist-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+.hist-subtitle { color: var(--color-text-sub); font-size: 14px; margin-top: 4px; }
+.hist-empty { color: var(--color-text-muted); font-size: 14px; margin: 0; }
+.hist-error { color: var(--color-negative); font-size: 14px; }
+
+/* ── Year groups ─────────────────────────────────────────── */
+.hist-year { display: flex; flex-direction: column; gap: 14px; }
+.hist-year__header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.hist-year__title { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin: 0; color: var(--color-text); }
+.hist-year__total { color: var(--color-text-sub); font-size: 13px; }
+
+.hist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+.hist-grid:empty { display: none; }
+
+/* ── Month card ──────────────────────────────────────────── */
+.hist-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.hist-card--live { border-style: dashed; border-color: var(--color-border-glow); }
+.hist-card__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hist-card__title { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin: 0; color: var(--color-text-sub); }
+.hist-card__total { font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--color-text); margin-top: 4px; }
+.hist-card__sub { font-size: 12px; color: var(--color-text-muted); margin-top: 2px; }
+.hist-card__note { margin: 0; font-size: 12px; color: var(--color-text-muted); }
+
+.hist-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.hist-pill--good { background: var(--color-positive-dim); color: var(--color-positive); }
+.hist-pill--bad { background: var(--color-negative-dim); color: var(--color-negative); }
+.hist-pill--live { background: var(--color-gold-dim); color: var(--color-gold); }
+
+/* ── The little chart: one bar per category ──────────────── */
+.hist-cats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.hist-cat__row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--color-text); margin-bottom: 6px; }
+.hist-cat__name { min-width: 0; overflow-wrap: anywhere; }
+.hist-cat__amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hist-cat__share { color: var(--color-text-muted); }
+.hist-cat__bar { height: 8px; background: var(--color-bg-elevated); border-radius: 999px; overflow: hidden; }
+.hist-cat__fill { height: 100%; background: var(--color-river); border-radius: 999px; }
+
+/* ── Empty state ─────────────────────────────────────────── */
+.hist-hero {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 32px;
+  text-align: center;
+}
+.hist-hero h2 { font-family: var(--font-display); font-size: 18px; margin: 0 0 8px; color: var(--color-text); }
+.hist-hero p { margin: 0 auto; max-width: 520px; color: var(--color-text-sub); font-size: 14px; line-height: 1.6; }
+
+/* Phone: one card per row, tighter padding (desktop is unchanged). */
+@media (max-width: 768px) {
+  .hist-page { padding: 16px 14px 32px; gap: 18px; }
+  .hist-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hist-card { padding: 16px; }
+  .hist-hero { padding: 24px 16px; }
+}
