@@ -1181,7 +1181,14 @@ function NetWorthPanel() {
 
   const currentValue = nw ? nw[displayKey] : 0;
 
-  const { data: historyData = [], isLoading: histLoading } = useNetWorthHistory(period);
+  // The chart's last point is today's live value; only use it when every bank was readable (else it's incomplete).
+  const liveReady = !!nw?.hasLinkedBanks && nw.allBanksReadable;
+  const { data: historyData = [], isLoading: histLoading } = useNetWorthHistory(
+    period,
+    liveReady ? nw.liquidNetWorth : null,
+    liveReady ? nw.totalNetWorth : null,
+  );
+  // Stored snapshots only (no live point): drives the note picker and Manage Snapshots.
   const { data: allHistoryData = [] } = useNetWorthHistory('ALL');
 
   // Pinned takes precedence over scrub for the displayed value/date/note

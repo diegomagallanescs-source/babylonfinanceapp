@@ -36,6 +36,42 @@ function startOfDay(d: Date): Date {
   return c;
 }
 
+/**
+ * Makes the chart's "today" point the live value, not the last stored snapshot.
+ * If a snapshot already exists for today (local date) its numbers are replaced for display;
+ * otherwise a point for today is added. Past days are never touched. Display-only: nothing is saved.
+ */
+export function withLiveToday(
+  snapshots: NetWorthHistoryPointDto[],
+  live: { liquidNetWorth: number; totalNetWorth: number } | null
+): NetWorthHistoryPointDto[] {
+  if (!live) return snapshots;
+
+  const todayKey = ymd(new Date());
+  let idx = -1;
+  snapshots.forEach((p, i) => {
+    if (ymd(new Date(p.snapshotDate)) !== todayKey) return;
+    if (idx === -1 || new Date(p.snapshotDate) > new Date(snapshots[idx].snapshotDate)) idx = i;
+  });
+
+  if (idx >= 0) {
+    return snapshots.map((p, i) =>
+      i === idx ? { ...p, liquidNetWorth: live.liquidNetWorth, totalNetWorth: live.totalNetWorth } : p
+    );
+  }
+
+  return [
+    ...snapshots,
+    {
+      id: '', // not a stored snapshot
+      snapshotDate: new Date().toISOString(),
+      liquidNetWorth: live.liquidNetWorth,
+      totalNetWorth: live.totalNetWorth,
+      annotation: null,
+    },
+  ];
+}
+
 export function backfillHistory(
   data: NetWorthHistoryPointDto[],
   period: TimePeriod

@@ -6,13 +6,7 @@ import { Layout } from './components/Layout';
 import { LoginPage } from './pages/Login/LoginPage';
 import { RegisterPage } from './pages/Login/RegisterPage';
 import { RiverPage } from './pages/River/RiverPage';
-import { AccountingPage } from './pages/Accounting/AccountingPage';
-import { MoneyInPage } from './pages/MoneyIn/MoneyInPage';
-import { MoneyOutPage } from './pages/MoneyOut/MoneyOutPage';
-import { InvestingPage } from './pages/Investing/InvestingPage';
 import { RealEstatePage } from './pages/RealEstate/RealEstatePage';
-import { ProjectionsPage } from './pages/Projections/ProjectionsPage';
-import { ProjectionDetailPage } from './pages/Projections/ProjectionDetailPage';
 import { InsightsPage } from './pages/Insights/InsightsPage';
 
 const queryClient = new QueryClient();
@@ -45,13 +39,9 @@ function AppRoutes() {
         <Route index             element={<InsightsPage />} />
         <Route path="portfolio"  element={<RiverPage />} />
         <Route path="insights"   element={<RedirectToToday />} />
-        <Route path="accounting" element={<AccountingPage />} />
-        <Route path="money-in"   element={<MoneyInPage />} />
-        <Route path="money-out"  element={<MoneyOutPage />} />
-        <Route path="investing"  element={<InvestingPage />} />
         <Route path="real-estate" element={<RealEstatePage />} />
-        <Route path="projections" element={<ProjectionsPage />} />
-        <Route path="projections/:id" element={<ProjectionDetailPage />} />
+        {/* Accounting, Money In/Out, Investing and Projections are hidden for now (code kept); old links land on Today. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );

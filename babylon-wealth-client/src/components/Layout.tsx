@@ -6,12 +6,7 @@ import './Layout.css';
 const NAV = [
   { to: '/',            label: 'Today',       end: true  },
   { to: '/portfolio',   label: 'Portfolio',   end: false },
-  { to: '/accounting',  label: 'Accounting',  end: false },
-  { to: '/money-in',    label: 'Money In',    end: false },
-  { to: '/money-out',   label: 'Money Out',   end: false },
-  { to: '/investing',   label: 'Investing',   end: false },
   { to: '/real-estate', label: 'Real Estate', end: false },
-  { to: '/projections', label: 'Projections', end: false },
 ];
 
 function ProfileMenu() {
