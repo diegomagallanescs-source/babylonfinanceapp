@@ -564,6 +564,49 @@ namespace BabylonWealth.Infrastructure.Migrations
                     b.ToTable("MonthlyBudgetSnapshots");
                 });
 
+            modelBuilder.Entity("BabylonWealth.Core.Entities.MonthlySpendingSummary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MonthlyBudget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalSpent")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("MonthlySpendingSummaries");
+                });
+
             modelBuilder.Entity("BabylonWealth.Core.Entities.NetWorthAnnotation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1397,6 +1440,45 @@ namespace BabylonWealth.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BabylonWealth.Core.Entities.MonthlySpendingSummary", b =>
+                {
+                    b.HasOne("BabylonWealth.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("BabylonWealth.Core.Entities.MonthlySpendingCategoryAmount", "Categories", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.Property<string>("Category")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)");
+
+                            b1.Property<Guid>("SummaryId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("SummaryId");
+
+                            b1.ToTable("MonthlySpendingCategoryAmounts", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("SummaryId");
+                        });
+
+                    b.Navigation("Categories");
                 });
 
             modelBuilder.Entity("BabylonWealth.Core.Entities.NetWorthAnnotation", b =>

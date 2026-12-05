@@ -266,6 +266,78 @@ public class PlaidServiceTests
         Assert.False(nw.AllBanksReadable);
     }
 
+    // ── Month breakdown (feeds the saved History) ─────────────
+
+    [Fact]
+    public async Task GetMonthBreakdownAsync_RequestsExactlyTheCalendarMonth()
+    {
+        GivenBank(Item(), [Checking(1_000m)], []);
+
+        await _service.GetMonthBreakdownAsync(_userId, 2026, 2); // a 28-day month
+
+        _plaid.Verify(p => p.GetTransactionsAsync("access-1", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetMonthBreakdownAsync_CountsOnlyThatMonthsSpending_NotNeighbouringDaysOrTransfers()
+    {
+        GivenBank(Item(), [Checking(1_000m)],
+        [
+            Txn(30m, new DateOnly(2026, 12, 1), "FOOD_AND_DRINK"),     // first day counts
+            Txn(70m, new DateOnly(2026, 12, 31), "FOOD_AND_DRINK"),    // last day counts
+            Txn(500m, new DateOnly(2026, 11, 30), "TRAVEL"),           // November — excluded
+            Txn(800m, new DateOnly(2027, 1, 1), "TRAVEL"),             // January — excluded
+            Txn(900m, new DateOnly(2026, 12, 10), "TRANSFER_OUT"),     // internal move — excluded
+            Txn(-2_000m, new DateOnly(2026, 12, 15), "INCOME")         // money in — excluded
+        ]);
+
+        var result = await _service.GetMonthBreakdownAsync(_userId, 2026, 12);
+
+        Assert.NotNull(result);
+        Assert.Equal(100m, result.TotalSpent);
+        var only = Assert.Single(result.Categories);
+        Assert.Equal("Food and drink", only.Category);
+        Assert.Equal(100m, only.Total);
+    }
+
+    [Fact]
+    public async Task GetMonthBreakdownAsync_RanksCategoriesAndTheirAmountsAddUpToTheTotal()
+    {
+        GivenBank(Item(), [Checking(1_000m)],
+        [
+            Txn(237.58m, new DateOnly(2026, 12, 3), "GENERAL_MERCHANDISE"),
+            Txn(128.20m, new DateOnly(2026, 12, 4), "FOOD_AND_DRINK"),
+            Txn(10m, new DateOnly(2026, 12, 5), "FOOD_AND_DRINK"),
+            Txn(5m, new DateOnly(2026, 12, 6), null!)                  // uncategorised → "Other"
+        ]);
+
+        var result = await _service.GetMonthBreakdownAsync(_userId, 2026, 12);
+
+        Assert.NotNull(result);
+        Assert.Equal(["General merchandise", "Food and drink", "Other"], result.Categories.Select(c => c.Category));
+        Assert.Equal(result.TotalSpent, result.Categories.Sum(c => c.Total));
+        Assert.Equal(380.78m, result.TotalSpent);
+    }
+
+    [Fact]
+    public async Task GetMonthBreakdownAsync_WhenABankCannotBeRead_ReturnsNullSoNothingPartialIsSaved()
+    {
+        GivenItems(Item());
+        _plaid.Setup(p => p.GetTransactionsAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PlaidApiException("login needed", "ITEM_ERROR", "ITEM_LOGIN_REQUIRED"));
+
+        Assert.Null(await _service.GetMonthBreakdownAsync(_userId, 2026, 12));
+    }
+
+    [Fact]
+    public async Task GetMonthBreakdownAsync_WithNoBanks_ReturnsNullWithoutCallingPlaid()
+    {
+        GivenItems();
+
+        Assert.Null(await _service.GetMonthBreakdownAsync(_userId, 2026, 12));
+        _plaid.Verify(p => p.GetTransactionsAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     // ── GetTodayInsightsAsync ─────────────────────────────────
 
     [Fact]

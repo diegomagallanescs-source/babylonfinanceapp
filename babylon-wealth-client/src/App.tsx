@@ -8,6 +8,7 @@ import { RegisterPage } from './pages/Login/RegisterPage';
 import { RiverPage } from './pages/River/RiverPage';
 import { RealEstatePage } from './pages/RealEstate/RealEstatePage';
 import { InsightsPage } from './pages/Insights/InsightsPage';
+import { HistoryPage } from './pages/History/HistoryPage';
 
 const queryClient = new QueryClient();
 
@@ -38,6 +39,7 @@ function AppRoutes() {
       >
         <Route index             element={<InsightsPage />} />
         <Route path="portfolio"  element={<RiverPage />} />
+        <Route path="history"    element={<HistoryPage />} />
         <Route path="insights"   element={<RedirectToToday />} />
         <Route path="real-estate" element={<RealEstatePage />} />
         {/* Accounting, Money In/Out, Investing and Projections are hidden for now (code kept); old links land on Today. */}

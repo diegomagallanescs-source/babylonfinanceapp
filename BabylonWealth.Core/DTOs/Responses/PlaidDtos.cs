@@ -59,6 +59,16 @@ public record PlaidNetWorthResponseDto : NetWorthResponseDto
     public bool AllBanksReadable { get; init; }
 }
 
+/// <summary>One full calendar month of counted spending, by category — the input to a saved monthly summary.</summary>
+public record PlaidMonthBreakdownDto
+{
+    public int Year { get; init; }
+    public int Month { get; init; }
+    public decimal TotalSpent { get; init; }
+    /// <summary>Biggest first. Same rules as the Today page: transfers and card payments are not spending.</summary>
+    public IReadOnlyList<PlaidCategorySpendDto> Categories { get; init; } = [];
+}
+
 public record PlaidItemStatusDto
 {
     public Guid ItemId { get; init; }

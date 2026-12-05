@@ -12,10 +12,10 @@ public class PlaidService : IPlaidService
     private const int WindowDays = 30;
 
     /// <summary>Monthly spending budget behind "Left to Spend". Change it here.</summary>
-    private const decimal MonthlyBudget = 7000m;
+    private const decimal MonthlyBudget = SpendingPlan.MonthlyBudget;
 
     /// <summary>Target for the first week of every month (rent and groceries land early); the rest is split evenly.</summary>
-    private const decimal FirstWeekBudget = 3000m;
+    private const decimal FirstWeekBudget = SpendingPlan.FirstWeekBudget;
 
     private readonly IPlaidItemRepository _items;
     private readonly IPlaidClient _plaid;
@@ -134,6 +134,38 @@ public class PlaidService : IPlaidService
             PropertyEquity = 0m,
             HasProperties = false
         };
+    }
+
+    public async Task<PlaidMonthBreakdownDto?> GetMonthBreakdownAsync(Guid userId, int year, int month)
+    {
+        var items = await CurrentEnvironmentItemsAsync(userId);
+        if (items.Count == 0) return null;
+
+        var start = new DateOnly(year, month, 1);
+        var end = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+
+        var loads = await Task.WhenAll(items.Select(i => LoadTransactionsOnlyAsync(i, start, end)));
+        if (loads.Any(l => !l.Readable)) return null;
+
+        // Only this calendar month — never the neighbouring days Plaid may return — and only counted spending.
+        var charges = loads.SelectMany(l => l.Transactions)
+            .Where(t => t.Date >= start && t.Date <= end && IsSpending(t))
+            .ToList();
+        var total = charges.Sum(t => t.Amount);
+
+        var categories = charges
+            .GroupBy(t => PrettyCategory(t.CategoryPrimary))
+            .Select(g => new { Category = g.Key, Total = g.Sum(t => t.Amount) })
+            .OrderByDescending(g => g.Total)
+            .Select(g => new PlaidCategorySpendDto
+            {
+                Category = g.Category,
+                Total = g.Total,
+                Share = total > 0 ? Math.Round(g.Total / total, 4) : 0
+            })
+            .ToList();
+
+        return new PlaidMonthBreakdownDto { Year = year, Month = month, TotalSpent = total, Categories = categories };
     }
 
     public async Task<TodayInsightsResponseDto> GetTodayInsightsAsync(Guid userId, DateOnly today)
@@ -291,6 +323,21 @@ public class PlaidService : IPlaidService
         {
             var accessToken = _protector.Unprotect(item.EncryptedAccessToken);
             return (true, MapAccounts(item, await _plaid.GetAccountsAsync(accessToken)));
+        }
+        catch (PlaidApiException)
+        {
+            return (false, []);
+        }
+    }
+
+    /// <summary>Transactions only. A failing bank reports Readable = false rather than throwing.</summary>
+    private async Task<(bool Readable, IReadOnlyList<PlaidTransaction> Transactions)> LoadTransactionsOnlyAsync(
+        PlaidItem item, DateOnly start, DateOnly end)
+    {
+        try
+        {
+            var accessToken = _protector.Unprotect(item.EncryptedAccessToken);
+            return (true, await _plaid.GetTransactionsAsync(accessToken, start, end));
         }
         catch (PlaidApiException)
         {

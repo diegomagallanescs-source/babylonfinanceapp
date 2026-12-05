@@ -106,6 +106,7 @@ public static class InfrastructureExtensions
         services.AddScoped<IProjectionRepository, ProjectionRepository>();
         services.AddScoped<IProjectionSnapshotRepository, ProjectionSnapshotRepository>();
         services.AddScoped<IPlaidItemRepository, PlaidItemRepository>();
+        services.AddScoped<IMonthlySpendingSummaryRepository, MonthlySpendingSummaryRepository>();
 
         // ── Plaid ─────────────────────────────────────────────────
         services.Configure<PlaidOptions>(configuration.GetSection(PlaidOptions.SectionName));

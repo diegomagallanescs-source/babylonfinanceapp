@@ -6,6 +6,7 @@ import './Layout.css';
 const NAV = [
   { to: '/',            label: 'Today',       end: true  },
   { to: '/portfolio',   label: 'Portfolio',   end: false },
+  { to: '/history',     label: 'History',     end: false },
   { to: '/real-estate', label: 'Real Estate', end: false },
 ];
 
