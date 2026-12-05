@@ -107,7 +107,32 @@ public class PlaidService : IPlaidService
             AllBanksReadable = loads.All(l => l.Readable),
             CashTotal = SumCurrent(accounts, "depository"),
             CreditOwed = SumCurrent(accounts, "credit"),
-            LoanOwed = SumCurrent(accounts, "loan")
+            LoanOwed = SumCurrent(accounts, "loan"),
+            CreditLimitTotal = accounts.Where(a => a.Type == "credit").Sum(a => a.CreditLimit ?? 0m)
+        };
+    }
+
+    public async Task<PlaidNetWorthResponseDto> GetNetWorthAsync(Guid userId)
+    {
+        var b = await GetBalanceSummaryAsync(userId);
+        var net = b.NetBalance;
+
+        return new PlaidNetWorthResponseDto
+        {
+            HasLinkedBanks = b.HasLinkedBanks,
+            AllBanksReadable = b.AllBanksReadable,
+            LiquidNetWorth = net,
+            TotalNetWorth = net, // no property equity in the bank-based figure
+            TotalAssets = b.CashTotal,
+            TotalLiabilities = b.CreditOwed + b.LoanOwed,
+            TotalCreditUsed = b.CreditOwed,
+            TotalCreditLimit = b.CreditLimitTotal,
+            CreditUtilizationPercent = b.CreditLimitTotal > 0
+                ? Math.Round(b.CreditOwed / b.CreditLimitTotal * 100m, 2)
+                : null,
+            PendingItemsNet = 0m,
+            PropertyEquity = 0m,
+            HasProperties = false
         };
     }
 
@@ -255,7 +280,8 @@ public class PlaidService : IPlaidService
             Type = a.Type,
             Subtype = a.Subtype,
             Current = a.Current,
-            Available = a.Available
+            Available = a.Available,
+            CreditLimit = a.CreditLimit
         }).ToList();
 
     /// <summary>Accounts only (no transactions). A failing bank reports Readable = false rather than throwing.</summary>

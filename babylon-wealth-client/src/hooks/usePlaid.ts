@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   exchangePlaidPublicToken,
   fetchPlaidItems,
+  fetchPlaidNetWorth,
   fetchTodayInsights,
   removePlaidItem,
 } from '../api/plaid';
@@ -23,6 +24,11 @@ export function useTodayInsights() {
     refetchInterval: (query) =>
       query.state.data?.items.some((i) => i.health === 'Preparing') ? 5_000 : false,
   });
+}
+
+/** Net worth for the Portfolio page, derived from linked banks (cash − cards − loans). */
+export function usePlaidNetWorth() {
+  return useQuery({ queryKey: ['plaid', 'networth'], queryFn: fetchPlaidNetWorth, staleTime: 30_000 });
 }
 
 export function usePlaidItems() {

@@ -1,8 +1,16 @@
 // Mirrors BabylonWealth.Core/DTOs/Responses/PlaidDtos.cs exactly.
+import type { NetWorthResponseDto } from './netWorth';
 
 export interface PlaidLinkTokenResponseDto {
   linkToken: string;
   environment: string;
+}
+
+/** Portfolio net worth from linked banks only: cash − cards owed − loans owed. */
+export interface PlaidNetWorthDto extends NetWorthResponseDto {
+  hasLinkedBanks: boolean;
+  /** False if a linked bank couldn't be read, so the figures may be missing its cash or debt. */
+  allBanksReadable: boolean;
 }
 
 export interface PlaidItemResponseDto {

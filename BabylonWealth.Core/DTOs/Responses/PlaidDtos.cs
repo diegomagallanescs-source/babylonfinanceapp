@@ -41,8 +41,22 @@ public record PlaidBalanceSummaryDto
     public decimal CashTotal { get; init; }
     public decimal CreditOwed { get; init; }
     public decimal LoanOwed { get; init; }
+    /// <summary>Sum of credit limits across linked cards (0 if none report one).</summary>
+    public decimal CreditLimitTotal { get; init; }
     /// <summary>Cash − credit cards owed − loans owed.</summary>
     public decimal NetBalance => CashTotal - CreditOwed - LoanOwed;
+}
+
+/// <summary>
+/// Net worth for the Portfolio page, derived entirely from linked banks: cash − cards owed − loans owed.
+/// Same shape as the ledger-based <see cref="NetWorthResponseDto"/> so the page can swap sources, plus link status.
+/// Property equity and manual accounts are not included (TotalNetWorth equals LiquidNetWorth, HasProperties is false).
+/// </summary>
+public record PlaidNetWorthResponseDto : NetWorthResponseDto
+{
+    public bool HasLinkedBanks { get; init; }
+    /// <summary>False if any linked bank couldn't be read, so the figures may be missing that bank's cash or debt.</summary>
+    public bool AllBanksReadable { get; init; }
 }
 
 public record PlaidItemStatusDto
@@ -65,6 +79,8 @@ public record PlaidAccountDto
     /// <summary>For credit accounts this is the amount owed (positive).</summary>
     public decimal? Current { get; init; }
     public decimal? Available { get; init; }
+    /// <summary>Credit limit for credit accounts; null for everything else.</summary>
+    public decimal? CreditLimit { get; init; }
 }
 
 public record PlaidTransactionDto

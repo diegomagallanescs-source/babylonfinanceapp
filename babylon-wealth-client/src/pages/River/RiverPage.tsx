@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNetWorth } from '../../hooks/useNetWorth';
+import { Link } from 'react-router-dom';
+import { usePlaidNetWorth } from '../../hooks/usePlaid';
 import { useNetWorthHistory } from '../../hooks/useNetWorthHistory';
-import { useAnnualSummary } from '../../hooks/useAnnualSummary';
 import { NetWorthChart } from '../../components/NetWorthChart';
 import { formatCurrency, formatDelta, formatPercent } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
@@ -1170,14 +1170,12 @@ function OptimalRiverModal({ onClose }: { onClose: () => void }) {
 
 function NetWorthPanel() {
   const { user } = useAuth();
-  const { data: nw, isLoading: nwLoading } = useNetWorth();
+  const { data: nw, isLoading: nwLoading } = usePlaidNetWorth();
   const [showTotal, setShowTotal]           = useState(false);
   const [period, setPeriod]                 = useState<TimePeriod>('6M');
   const [scrubbedIndex, setScrubIndex]      = useState<number | null>(null);
   const [pinnedIndex, setPinnedIndex]       = useState<number | null>(null);
 
-  const lastYear = new Date().getFullYear() - 1;
-  const { data: annualSummary } = useAnnualSummary(lastYear);
 
   const displayKey: 'liquidNetWorth' | 'totalNetWorth' = showTotal ? 'totalNetWorth' : 'liquidNetWorth';
 
@@ -1435,7 +1433,21 @@ function NetWorthPanel() {
       </AnimatePresence>
 
 
-      {nw && (
+      {nw && !nw.hasLinkedBanks && (
+        <div className="nw-panel__notice">
+          No bank is connected yet. <Link to="/">Connect one on the Today tab</Link> and your net worth, river and
+          daily history will fill in automatically.
+        </div>
+      )}
+
+      {nw?.hasLinkedBanks && !nw.allBanksReadable && (
+        <div className="nw-panel__notice nw-panel__notice--warn">
+          A linked bank couldn't be read, so these numbers may be missing some of your cash or debt.
+          Check your connected banks on the <Link to="/">Today tab</Link>.
+        </div>
+      )}
+
+      {nw?.hasLinkedBanks && (
         <div className="stats-row">
           <div className="stat-chip stat-chip--pos">
             <div className="stat-chip__label">Assets</div>
@@ -1451,32 +1463,6 @@ function NetWorthPanel() {
               <div className="stat-chip__value">{nw.creditUtilizationPercent.toFixed(1)}%</div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Annual Summary Callout */}
-      {annualSummary && (
-        <div className={`annual-callout${annualSummary.netSavings >= 0 ? '' : ' annual-callout--neg'}`}>
-          <div className="annual-callout__year">{lastYear} Summary</div>
-          <div className="annual-callout__body">
-            {annualSummary.netSavings >= 0 ? (
-              <>
-                Your river grew{' '}
-                <strong>{formatCurrency(annualSummary.netSavings)}</strong> last year
-                {annualSummary.savingsRate > 0 && (
-                  <> · <span className="annual-callout__rate">
-                    {(annualSummary.savingsRate * 100).toFixed(1)}% savings rate
-                  </span></>
-                )}
-              </>
-            ) : (
-              <>
-                River shrank by{' '}
-                <strong>{formatCurrency(Math.abs(annualSummary.netSavings))}</strong> last year
-                {' '}· Save more to grow your river
-              </>
-            )}
-          </div>
         </div>
       )}
 
@@ -1811,7 +1797,7 @@ function RiverPanel({ netWorth }: { netWorth: number }) {
 // ─────────────────────────────────────────────────────────
 
 export function RiverPage() {
-  const { data: nw } = useNetWorth();
+  const { data: nw } = usePlaidNetWorth();
   const netWorth = nw?.liquidNetWorth ?? 0;
 
   return (

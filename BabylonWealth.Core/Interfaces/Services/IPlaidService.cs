@@ -27,6 +27,12 @@ public interface IPlaidService
     Task<PlaidBalanceSummaryDto> GetBalanceSummaryAsync(Guid userId);
 
     /// <summary>
+    /// Net worth for the Portfolio page: cash − credit cards owed − loans owed from the linked banks,
+    /// with credit utilisation from the cards' limits. Same formula the daily snapshot uses.
+    /// </summary>
+    Task<PlaidNetWorthResponseDto> GetNetWorthAsync(Guid userId);
+
+    /// <summary>
     /// Live snapshot of today across all linked banks: balances, today's spending, 30-day pace, top categories.
     /// Nothing is persisted — it is computed from Plaid on each call.
     /// </summary>

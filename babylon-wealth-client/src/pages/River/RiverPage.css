@@ -1588,3 +1588,18 @@
 .snap-manage__cancel-btn:hover { border-color: rgba(255,255,255,0.2); color: var(--color-text); }
 
 .optimal-modal__close { margin-top: 4px; }
+
+/* ── Notices under the headline (no bank / unreadable bank) ── */
+.nw-panel__notice {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-card);
+  color: var(--color-text-sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.nw-panel__notice a { color: var(--color-gold); }
+.nw-panel__notice--warn { border-color: var(--color-negative); color: var(--color-negative); }
+.nw-panel__notice--warn a { color: inherit; text-decoration: underline; }
