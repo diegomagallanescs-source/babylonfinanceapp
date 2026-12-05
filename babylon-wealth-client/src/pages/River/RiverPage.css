@@ -1603,3 +1603,21 @@
 .nw-panel__notice a { color: var(--color-gold); }
 .nw-panel__notice--warn { border-color: var(--color-negative); color: var(--color-negative); }
 .nw-panel__notice--warn a { color: inherit; text-decoration: underline; }
+
+/* ═══════════════════════════════════════════════════════
+   PHONE LAYOUT (≤ 768px) — net worth on top, river underneath; scroll down, never sideways.
+   Inside the media query, so desktop is unchanged.
+═══════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  .river-page {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding: 0 16px;
+  }
+  .river-page__divider { display: none; }
+  .river-page__left,
+  .river-page__right { min-width: 0; }
+
+  .nw-panel { padding: 24px 0 12px; }
+  .river-panel { padding: 12px 0 40px; }
+}

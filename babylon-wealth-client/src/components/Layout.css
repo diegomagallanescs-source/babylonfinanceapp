@@ -207,3 +207,81 @@
 .profile-dropdown__signout:hover {
   background: var(--color-negative-dim);
 }
+
+/* ═══════════════════════════════════════════════════════
+   PHONE LAYOUT (≤ 768px) — header collapses to a hamburger menu.
+   Everything below is inside the media query, so desktop is unchanged.
+═══════════════════════════════════════════════════════ */
+.app-header__menu-btn,
+.app-header__backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* 100dvh so the shell isn't taller than the visible area when the mobile browser's address bar is showing */
+  .app-shell { height: 100vh; height: 100dvh; }
+
+  .app-header {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .app-header::after { left: 4%; right: 4%; }
+
+  .app-header__menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    color: var(--color-text);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .app-header__menu-btn:active { background: rgba(255, 255, 255, 0.06); }
+
+  .app-header__brand { font-size: 17px; }
+
+  /* Brand on the left, theme toggle + profile on the right — both always visible. */
+  .app-header__right { gap: 8px; }
+
+  /* The centred desktop nav becomes a dropdown under the header. */
+  .app-header__nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    transform: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 10px 12px 14px;
+    background: var(--color-bg-surface);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.35);
+    z-index: 101;
+  }
+  .app-header__nav--open { display: flex; }
+
+  .header-nav-item {
+    padding: 13px 14px;
+    font-size: 16px;
+    border-radius: 10px;
+  }
+  /* The desktop underline sits on the header edge; in the menu the active item is just highlighted. */
+  .header-nav-item--active::after { display: none; }
+
+  /* Tap outside the open menu to close it. */
+  .app-header__backdrop {
+    display: block;
+    position: fixed;
+    inset: 58px 0 0 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 100;
+  }
+
+  .profile-dropdown { max-width: calc(100vw - 24px); }
+}
