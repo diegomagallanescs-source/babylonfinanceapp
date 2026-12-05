@@ -10,11 +10,12 @@ namespace BabylonWealth.Services;
 public class PlaidService : IPlaidService
 {
     private const int WindowDays = 30;
-    private const int RecentCount = 15;
-    private const int TopCategoryCount = 5;
 
     /// <summary>Monthly spending budget behind "Left to Spend". Change it here.</summary>
     private const decimal MonthlyBudget = 7000m;
+
+    /// <summary>Target for the first week of every month (rent and groceries land early); the rest is split evenly.</summary>
+    private const decimal FirstWeekBudget = 3000m;
 
     private readonly IPlaidItemRepository _items;
     private readonly IPlaidClient _plaid;
@@ -117,7 +118,9 @@ public class PlaidService : IPlaidService
             .ToList();
         var txns = fetched.Where(t => t.Date >= windowStart).ToList();
 
-        var spentThisMonth = fetched.Where(t => t.Date >= monthStart).Where(IsSpending).Sum(t => t.Amount);
+        var plan = MonthSpendingPlanner.Build(
+            fetched.Where(IsSpending).Select(t => (t.Date, t.Amount)), today, MonthlyBudget, FirstWeekBudget);
+        var spentThisMonth = plan.SpentThisMonth;
 
         var spending = txns.Where(IsSpending).ToList();
         var last7Start = today.AddDays(-6);
@@ -138,17 +141,22 @@ public class PlaidService : IPlaidService
             Category = PrettyCategory(t.CategoryPrimary)
         };
 
-        var topCategories = spending
+        // Counted charges from the 1st through today — the one list behind the month card, the week
+        // drill-down and the category breakdown, so all three always agree.
+        var monthCharges = fetched
+            .Where(t => t.Date >= monthStart && IsSpending(t))
+            .OrderByDescending(t => t.Date).ThenByDescending(t => t.Amount)
+            .ToList();
+
+        var monthCategories = monthCharges
             .GroupBy(t => PrettyCategory(t.CategoryPrimary))
             .Select(g => new { Category = g.Key, Total = g.Sum(t => t.Amount) })
-            .Where(g => g.Total > 0)
             .OrderByDescending(g => g.Total)
-            .Take(TopCategoryCount)
             .Select(g => new PlaidCategorySpendDto
             {
                 Category = g.Category,
                 Total = g.Total,
-                Share = last30 > 0 ? Math.Round(g.Total / last30, 4) : 0
+                Share = spentThisMonth > 0 ? Math.Round(g.Total / spentThisMonth, 4) : 0
             })
             .ToList();
 
@@ -164,16 +172,19 @@ public class PlaidService : IPlaidService
             SpentThisMonth = spentThisMonth,
             MonthlyBudget = MonthlyBudget,
             LeftToSpend = MonthlyBudget - spentThisMonth,
+            ProjectedMonthTotal = plan.ProjectedTotal,
+            OnTrack = plan.OnTrack,
+            MonthWeeks = plan.Weeks,
+            MonthTransactions = monthCharges.Select(ToTxnDto).ToList(),
+            MonthCategories = monthCategories,
             TodaySpending = todaySpending,
             Last7DaysSpending = last7,
             Last30DaysSpending = last30,
             DailyAverage30Days = Math.Round(last30 / WindowDays, 2),
             Last30DaysIncome = income,
-            TodayTransactions = txns.Where(t => t.Date == today)
+            // Counted charges only, so this list adds up to the "Spent today" card.
+            TodayTransactions = txns.Where(t => t.Date == today && IsSpending(t))
                 .OrderByDescending(t => t.Amount).Select(ToTxnDto).ToList(),
-            RecentTransactions = txns.OrderByDescending(t => t.Date).ThenByDescending(t => t.Amount)
-                .Take(RecentCount).Select(ToTxnDto).ToList(),
-            TopCategories = topCategories,
             Accounts = accounts.OrderBy(a => a.InstitutionName).ThenBy(a => a.Name).ToList(),
             Items = loads.Select(l => l.Status).ToList()
         };

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ConnectBankButton } from '../../components/ConnectBankButton';
 import { PageInfoTooltip } from '../../components/PageInfoTooltip';
 import { useRemovePlaidItem, useTodayInsights } from '../../hooks/usePlaid';
@@ -5,23 +6,13 @@ import { formatCurrency } from '../../utils/format';
 import type {
   PlaidAccountDto,
   PlaidItemStatusDto,
-  PlaidTransactionDto,
   TodayInsightsResponseDto,
 } from '../../types/plaid';
+import { longDate, shortDate } from './dates';
+import { MonthCategoriesCard } from './MonthCategoriesCard';
+import { MonthlySpendingCard } from './MonthlySpendingCard';
+import { TransactionList } from './TransactionList';
 import './InsightsPage.css';
-
-/** "2026-12-05" → "Dec 5" without a UTC round trip (new Date('2026-12-05') would shift a day west of UTC). */
-function shortDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-function longDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric',
-  });
-}
 
 // ── Today vs. your usual day ──────────────────────────────────
 
@@ -37,59 +28,65 @@ function PaceLine({ today, average }: { today: number; average: number }) {
   );
 }
 
-function StatCard({ label, value, sub, tone }: {
-  label: string; value: string; sub?: React.ReactNode; tone?: 'pos' | 'neg';
+// ── Stat cards (some open a detail panel) ────────────────────
+
+const DETAIL_ID = 'ti-detail';
+
+function StatCard({ label, value, sub, tone, active, onClick }: {
+  label: string;
+  value: string;
+  sub?: React.ReactNode;
+  tone?: 'pos' | 'neg';
+  /** Present only for cards that open a detail panel. */
+  active?: boolean;
+  onClick?: () => void;
 }) {
-  return (
-    <div className="ti-card">
-      <div className="ti-card__label">{label}</div>
+  const body = (
+    <>
+      <div className="ti-card__label">
+        {label}
+        {onClick && <span className="ti-card__chevron" aria-hidden="true">{active ? '▴' : '▾'}</span>}
+      </div>
       <div className={`ti-card__value${tone ? ` ti-${tone}` : ''}`}>{value}</div>
       {sub && <div>{sub}</div>}
-    </div>
+    </>
   );
-}
 
-// ── Transactions ─────────────────────────────────────────────
+  if (!onClick) return <div className="ti-card">{body}</div>;
 
-function TransactionRow({ t }: { t: PlaidTransactionDto }) {
-  const moneyIn = t.amount < 0;
   return (
-    <li className="ti-txn">
-      <div className="ti-txn__main">
-        <div className="ti-txn__name">
-          {t.name}
-          {t.pending && <span className="ti-pill ti-pill--pending">Pending</span>}
-        </div>
-        <div className="ti-txn__meta">{shortDate(t.date)} · {t.category} · {t.accountName}</div>
-      </div>
-      <div className={`ti-txn__amount ${moneyIn ? 'ti-pos' : ''}`}>
-        {moneyIn ? '+' : '−'}{formatCurrency(Math.abs(t.amount))}
-      </div>
-    </li>
+    <button
+      type="button"
+      className={`ti-card ti-card--clickable${active ? ' ti-card--active' : ''}`}
+      aria-expanded={active}
+      aria-controls={DETAIL_ID}
+      onClick={onClick}
+    >
+      {body}
+    </button>
   );
-}
-
-function TransactionList({ items, empty }: { items: PlaidTransactionDto[]; empty: string }) {
-  if (items.length === 0) return <p className="ti-empty">{empty}</p>;
-  return <ul className="ti-txn-list">{items.map((t) => <TransactionRow key={t.transactionId} t={t} />)}</ul>;
 }
 
 // ── Accounts / linked banks ──────────────────────────────────
 
-function AccountsPanel({ accounts }: { accounts: PlaidAccountDto[] }) {
+function AccountRow({ a, amount }: { a: PlaidAccountDto; amount: number | null }) {
+  return (
+    <li className="ti-acct">
+      <div>
+        <div className="ti-acct__name">{a.name}{a.mask && <span className="ti-acct__mask"> ••{a.mask}</span>}</div>
+        <div className="ti-acct__meta">{a.institutionName} · {a.subtype ?? a.type}</div>
+      </div>
+      <div className="ti-acct__bal">{amount == null ? '—' : formatCurrency(amount)}</div>
+    </li>
+  );
+}
+
+/** The accounts behind one card total, with the balance shown as-is (owed amounts stay positive). */
+function BalanceList({ accounts, empty }: { accounts: PlaidAccountDto[]; empty: string }) {
+  if (accounts.length === 0) return <p className="ti-empty">{empty}</p>;
   return (
     <ul className="ti-acct-list">
-      {accounts.map((a) => (
-        <li key={`${a.itemId}-${a.accountId}`} className="ti-acct">
-          <div>
-            <div className="ti-acct__name">{a.name}{a.mask && <span className="ti-acct__mask"> ••{a.mask}</span>}</div>
-            <div className="ti-acct__meta">{a.institutionName} · {a.subtype ?? a.type}</div>
-          </div>
-          <div className="ti-acct__bal">
-            {a.current == null ? '—' : formatCurrency(a.type === 'credit' ? -a.current : a.current)}
-          </div>
-        </li>
-      ))}
+      {accounts.map((a) => <AccountRow key={`${a.itemId}-${a.accountId}`} a={a} amount={a.current} />)}
     </ul>
   );
 }
@@ -130,10 +127,76 @@ function BanksPanel({ items }: { items: PlaidItemStatusDto[] }) {
   );
 }
 
+// ── Detail panel under a row of cards ────────────────────────
+
+type PanelKey = 'month' | 'today' | 'cash' | 'credit' | 'loans';
+
+const TOP_PANELS: PanelKey[] = ['month', 'today'];
+const BOTTOM_PANELS: PanelKey[] = ['cash', 'credit', 'loans'];
+
+function DetailPanel({ title, total, onClose, children }: {
+  title: string; total: string; onClose: () => void; children: React.ReactNode;
+}) {
+  return (
+    <section id={DETAIL_ID} className="ti-panel ti-detail" aria-label={title}>
+      <header className="ti-detail__header">
+        <h2 className="ti-panel__title">{title}</h2>
+        <div className="ti-detail__right">
+          <span className="ti-detail__total">{total}</span>
+          <button type="button" className="btn btn--ghost" onClick={onClose} aria-label={`Close ${title}`}>Close</button>
+        </div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function PanelBody({ open, data, onClose }: { open: PanelKey; data: TodayInsightsResponseDto; onClose: () => void }) {
+  const ofType = (type: string) => data.accounts.filter((a) => a.type === type);
+  const withBalance = (type: string) => ofType(type).filter((a) => (a.current ?? 0) !== 0);
+
+  switch (open) {
+    case 'month':
+      return (
+        <DetailPanel title="Charges this month" total={formatCurrency(data.spentThisMonth)} onClose={onClose}>
+          <TransactionList items={data.monthTransactions} empty="No charges yet this month." />
+        </DetailPanel>
+      );
+    case 'today':
+      return (
+        <DetailPanel title="Charges today" total={formatCurrency(data.todaySpending)} onClose={onClose}>
+          <TransactionList items={data.todayTransactions} empty="Nothing spent today yet." />
+        </DetailPanel>
+      );
+    case 'cash':
+      return (
+        <DetailPanel title="Where your cash is" total={formatCurrency(data.cashTotal)} onClose={onClose}>
+          <BalanceList accounts={ofType('depository')} empty="No checking or savings accounts linked." />
+        </DetailPanel>
+      );
+    case 'credit':
+      return (
+        <DetailPanel title="Cards with a balance" total={formatCurrency(data.creditOwed)} onClose={onClose}>
+          <BalanceList accounts={withBalance('credit')} empty="No credit cards with a balance." />
+        </DetailPanel>
+      );
+    case 'loans':
+      return (
+        <DetailPanel title="Loans with a balance" total={formatCurrency(data.loanOwed)} onClose={onClose}>
+          <BalanceList accounts={withBalance('loan')} empty="No loans with a balance. Plaid only shows loans your bank shares." />
+        </DetailPanel>
+      );
+  }
+}
+
 // ── Page ─────────────────────────────────────────────────────
 
 function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
-  const maxShare = Math.max(...data.topCategories.map((c) => c.share), 0.0001);
+  // One panel at a time: clicking another card swaps it, clicking the open card closes it.
+  const [open, setOpen] = useState<PanelKey | null>(null);
+  const toggle = (key: PanelKey) => setOpen((cur) => (cur === key ? null : key));
+  const close = () => setOpen(null);
+
   const overBudget = data.leftToSpend < 0;
   const monthStart = shortDate(`${data.date.slice(0, 8)}01`);
 
@@ -144,11 +207,15 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
           label="Spent this month"
           value={formatCurrency(data.spentThisMonth)}
           sub={<span className="ti-card__sub">{monthStart} – {shortDate(data.date)}</span>}
+          active={open === 'month'}
+          onClick={() => toggle('month')}
         />
         <StatCard
           label="Spent today"
           value={formatCurrency(data.todaySpending)}
           sub={<PaceLine today={data.todaySpending} average={data.dailyAverage30Days} />}
+          active={open === 'today'}
+          onClick={() => toggle('today')}
         />
         <StatCard
           label="Left to spend"
@@ -162,62 +229,42 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
         />
       </section>
 
+      {open && TOP_PANELS.includes(open) && <PanelBody open={open} data={data} onClose={close} />}
+
       <section className="ti-grid ti-grid--balances">
-        <StatCard label="Cash" value={formatCurrency(data.cashTotal)} />
+        <StatCard
+          label="Cash"
+          value={formatCurrency(data.cashTotal)}
+          active={open === 'cash'}
+          onClick={() => toggle('cash')}
+        />
         <StatCard
           label="Credit cards owed"
           value={formatCurrency(data.creditOwed)}
           tone={data.creditOwed > 0 ? 'neg' : undefined}
+          active={open === 'credit'}
+          onClick={() => toggle('credit')}
         />
         <StatCard
           label="Loans owed"
           value={formatCurrency(data.loanOwed)}
           tone={data.loanOwed > 0 ? 'neg' : undefined}
+          active={open === 'loans'}
+          onClick={() => toggle('loans')}
         />
       </section>
 
-      <div className="ti-columns">
-        <section className="ti-panel">
-          <h2 className="ti-panel__title">Today's transactions</h2>
-          <TransactionList items={data.todayTransactions} empty="Nothing posted today yet." />
-        </section>
+      {open && BOTTOM_PANELS.includes(open) && <PanelBody open={open} data={data} onClose={close} />}
 
-        <section className="ti-panel">
-          <h2 className="ti-panel__title">Where the last 30 days went</h2>
-          {data.topCategories.length === 0 ? (
-            <p className="ti-empty">No spending in the last 30 days.</p>
-          ) : (
-            <ul className="ti-cat-list">
-              {data.topCategories.map((c) => (
-                <li key={c.category} className="ti-cat">
-                  <div className="ti-cat__row">
-                    <span>{c.category}</span>
-                    <span>{formatCurrency(c.total)} · {(c.share * 100).toFixed(0)}%</span>
-                  </div>
-                  <div className="ti-cat__bar"><div className="ti-cat__fill" style={{ width: `${(c.share / maxShare) * 100}%` }} /></div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+      <MonthlySpendingCard data={data} />
+
+      <MonthCategoriesCard data={data} />
 
       <section className="ti-panel">
-        <h2 className="ti-panel__title">Recent activity</h2>
-        <TransactionList items={data.recentTransactions} empty="No transactions in the last 30 days." />
+        <h2 className="ti-panel__title">Connected banks</h2>
+        <BanksPanel items={data.items} />
+        <div className="ti-panel__action"><ConnectBankButton label="Connect another bank" className="btn btn--secondary" /></div>
       </section>
-
-      <div className="ti-columns">
-        <section className="ti-panel">
-          <h2 className="ti-panel__title">Accounts</h2>
-          <AccountsPanel accounts={data.accounts} />
-        </section>
-        <section className="ti-panel">
-          <h2 className="ti-panel__title">Connected banks</h2>
-          <BanksPanel items={data.items} />
-          <div className="ti-panel__action"><ConnectBankButton label="Connect another bank" className="btn btn--secondary" /></div>
-        </section>
-      </div>
     </>
   );
 }

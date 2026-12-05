@@ -12,6 +12,16 @@ export function formatCurrency(value: number, compact = false): string {
   }).format(value);
 }
 
+/** "$7,000" — whole dollars, no cents, no "K" abbreviation. For budgets and targets. */
+export function formatCurrencyWhole(value: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 export function formatPercent(value: number): string {
   const sign = value >= 0 ? '+' : '';
   return `${sign}${value.toFixed(2)}%`;
