@@ -287,7 +287,7 @@ public class PlaidService : IPlaidService
 
             var accounts = MapAccounts(item, accountsTask.Result);
 
-            return new ItemLoad(Status(item, PlaidItemHealth.Ready, null), accounts, txnsTask.Result);
+            return new ItemLoad(Status(item, PlaidItemHealth.Ready, null), accounts, SpendingCategoryRules.Apply(txnsTask.Result));
         }
         catch (PlaidApiException ex)
         {
@@ -337,7 +337,7 @@ public class PlaidService : IPlaidService
         try
         {
             var accessToken = _protector.Unprotect(item.EncryptedAccessToken);
-            return (true, await _plaid.GetTransactionsAsync(accessToken, start, end));
+            return (true, SpendingCategoryRules.Apply(await _plaid.GetTransactionsAsync(accessToken, start, end)));
         }
         catch (PlaidApiException)
         {

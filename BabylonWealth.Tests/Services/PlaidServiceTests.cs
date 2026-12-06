@@ -320,6 +320,20 @@ public class PlaidServiceTests
     }
 
     [Fact]
+    public async Task GetMonthBreakdownAsync_WithCostcoFiledAsGeneralMerchandise_CountsItAsFoodAndDrink()
+    {
+        var costco = Txn(200m, new DateOnly(2026, 12, 3), "GENERAL_MERCHANDISE") with { MerchantName = "Costco" };
+        GivenBank(Item(), [Checking(1_000m)], [costco, Txn(50m, new DateOnly(2026, 12, 4), "GENERAL_MERCHANDISE")]);
+
+        var result = await _service.GetMonthBreakdownAsync(_userId, 2026, 12);
+
+        Assert.NotNull(result);
+        Assert.Equal(["Food and drink", "General merchandise"], result.Categories.Select(c => c.Category));
+        Assert.Equal(200m, result.Categories[0].Total);
+        Assert.Equal(250m, result.TotalSpent);
+    }
+
+    [Fact]
     public async Task GetMonthBreakdownAsync_WhenABankCannotBeRead_ReturnsNullSoNothingPartialIsSaved()
     {
         GivenItems(Item());
