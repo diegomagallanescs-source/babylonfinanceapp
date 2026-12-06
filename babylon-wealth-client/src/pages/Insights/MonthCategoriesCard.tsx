@@ -12,7 +12,7 @@ export function MonthCategoriesCard({ data }: { data: TodayInsightsResponseDto }
   const maxShare = Math.max(...categories.map((c) => c.share), 0.0001);
 
   return (
-    <section className="ti-panel">
+    <section className="ti-panel ti-cats">
       <h2 className="ti-panel__title">Where {monthName(data.date)}'s spending went</h2>
 
       {categories.length === 0 ? (

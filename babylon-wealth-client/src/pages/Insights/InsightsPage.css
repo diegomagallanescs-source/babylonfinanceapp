@@ -248,6 +248,26 @@ button.ti-cat__btn:focus-visible { outline: 2px solid var(--color-gold); outline
   /* Every stat card gets its own row (no 2-then-1 pairs). */
   .ti-grid,
   .ti-grid--balances { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+  /* Phone order, top to bottom: monthly weeks card, Cash, Credit cards owed, Loans owed,
+     Spent this month, Spent today, Left to spend, where the month went, Connected banks.
+     The card rows dissolve into the page so each card can be placed on its own, and an open
+     detail panel sits right under the card that opened it (card order + 1). */
+  .ti-grid--balances { display: contents; }
+  .ti-month               { order: 1; }
+  .ti-card--cash          { order: 2; }
+  .ti-detail--cash        { order: 3; }
+  .ti-card--credit        { order: 4; }
+  .ti-detail--credit      { order: 5; }
+  .ti-card--loans         { order: 6; }
+  .ti-detail--loans       { order: 7; }
+  .ti-card--month         { order: 8; }
+  .ti-detail--month       { order: 9; }
+  .ti-card--today         { order: 10; }
+  .ti-detail--today       { order: 11; }
+  .ti-card--left          { order: 12; }
+  .ti-cats                { order: 13; }
+  .ti-banks               { order: 14; }
   .ti-card { padding: 16px 18px; }
   .ti-card__value { font-size: 26px; }
 
