@@ -32,7 +32,9 @@ function PaceLine({ today, average }: { today: number; average: number }) {
 
 const DETAIL_ID = 'ti-detail';
 
-function StatCard({ label, value, sub, tone, active, onClick }: {
+function StatCard({ slot, label, value, sub, tone, active, onClick }: {
+  /** Names the card so the phone layout can put it in its own order. */
+  slot: PanelKey | 'left';
   label: string;
   value: string;
   sub?: React.ReactNode;
@@ -52,12 +54,12 @@ function StatCard({ label, value, sub, tone, active, onClick }: {
     </>
   );
 
-  if (!onClick) return <div className="ti-card">{body}</div>;
+  if (!onClick) return <div className={`ti-card ti-card--${slot}`}>{body}</div>;
 
   return (
     <button
       type="button"
-      className={`ti-card ti-card--clickable${active ? ' ti-card--active' : ''}`}
+      className={`ti-card ti-card--${slot} ti-card--clickable${active ? ' ti-card--active' : ''}`}
       aria-expanded={active}
       aria-controls={DETAIL_ID}
       onClick={onClick}
@@ -134,11 +136,12 @@ type PanelKey = 'month' | 'today' | 'cash' | 'credit' | 'loans';
 const TOP_PANELS: PanelKey[] = ['month', 'today'];
 const BOTTOM_PANELS: PanelKey[] = ['cash', 'credit', 'loans'];
 
-function DetailPanel({ title, total, onClose, children }: {
-  title: string; total: string; onClose: () => void; children: React.ReactNode;
+function DetailPanel({ panel, title, total, onClose, children }: {
+  /** Which card opened it; the phone layout uses this to keep the panel right under that card. */
+  panel: PanelKey; title: string; total: string; onClose: () => void; children: React.ReactNode;
 }) {
   return (
-    <section id={DETAIL_ID} className="ti-panel ti-detail" aria-label={title}>
+    <section id={DETAIL_ID} className={`ti-panel ti-detail ti-detail--${panel}`} aria-label={title}>
       <header className="ti-detail__header">
         <h2 className="ti-panel__title">{title}</h2>
         <div className="ti-detail__right">
@@ -158,31 +161,31 @@ function PanelBody({ open, data, onClose }: { open: PanelKey; data: TodayInsight
   switch (open) {
     case 'month':
       return (
-        <DetailPanel title="Charges this month" total={formatCurrency(data.spentThisMonth)} onClose={onClose}>
+        <DetailPanel panel={open} title="Charges this month" total={formatCurrency(data.spentThisMonth)} onClose={onClose}>
           <TransactionList items={data.monthTransactions} empty="No charges yet this month." />
         </DetailPanel>
       );
     case 'today':
       return (
-        <DetailPanel title="Charges today" total={formatCurrency(data.todaySpending)} onClose={onClose}>
+        <DetailPanel panel={open} title="Charges today" total={formatCurrency(data.todaySpending)} onClose={onClose}>
           <TransactionList items={data.todayTransactions} empty="Nothing spent today yet." />
         </DetailPanel>
       );
     case 'cash':
       return (
-        <DetailPanel title="Where your cash is" total={formatCurrency(data.cashTotal)} onClose={onClose}>
+        <DetailPanel panel={open} title="Where your cash is" total={formatCurrency(data.cashTotal)} onClose={onClose}>
           <BalanceList accounts={ofType('depository')} empty="No checking or savings accounts linked." />
         </DetailPanel>
       );
     case 'credit':
       return (
-        <DetailPanel title="Cards with a balance" total={formatCurrency(data.creditOwed)} onClose={onClose}>
+        <DetailPanel panel={open} title="Cards with a balance" total={formatCurrency(data.creditOwed)} onClose={onClose}>
           <BalanceList accounts={withBalance('credit')} empty="No credit cards with a balance." />
         </DetailPanel>
       );
     case 'loans':
       return (
-        <DetailPanel title="Loans with a balance" total={formatCurrency(data.loanOwed)} onClose={onClose}>
+        <DetailPanel panel={open} title="Loans with a balance" total={formatCurrency(data.loanOwed)} onClose={onClose}>
           <BalanceList accounts={withBalance('loan')} empty="No loans with a balance. Plaid only shows loans your bank shares." />
         </DetailPanel>
       );
@@ -204,6 +207,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
     <>
       <section className="ti-grid ti-grid--balances">
         <StatCard
+          slot="month"
           label="Spent this month"
           value={formatCurrency(data.spentThisMonth)}
           sub={<span className="ti-card__sub">{monthStart} – {shortDate(data.date)}</span>}
@@ -211,6 +215,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
           onClick={() => toggle('month')}
         />
         <StatCard
+          slot="today"
           label="Spent today"
           value={formatCurrency(data.todaySpending)}
           sub={<PaceLine today={data.todaySpending} average={data.dailyAverage30Days} />}
@@ -218,6 +223,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
           onClick={() => toggle('today')}
         />
         <StatCard
+          slot="left"
           label="Left to spend"
           value={formatCurrency(data.leftToSpend)}
           tone={overBudget ? 'neg' : 'pos'}
@@ -233,12 +239,14 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
 
       <section className="ti-grid ti-grid--balances">
         <StatCard
+          slot="cash"
           label="Cash"
           value={formatCurrency(data.cashTotal)}
           active={open === 'cash'}
           onClick={() => toggle('cash')}
         />
         <StatCard
+          slot="credit"
           label="Credit cards owed"
           value={formatCurrency(data.creditOwed)}
           tone={data.creditOwed > 0 ? 'neg' : undefined}
@@ -246,6 +254,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
           onClick={() => toggle('credit')}
         />
         <StatCard
+          slot="loans"
           label="Loans owed"
           value={formatCurrency(data.loanOwed)}
           tone={data.loanOwed > 0 ? 'neg' : undefined}
@@ -260,7 +269,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
 
       <MonthCategoriesCard data={data} />
 
-      <section className="ti-panel">
+      <section className="ti-panel ti-banks">
         <h2 className="ti-panel__title">Connected banks</h2>
         <BanksPanel items={data.items} />
         <div className="ti-panel__action"><ConnectBankButton label="Connect another bank" className="btn btn--secondary" /></div>
