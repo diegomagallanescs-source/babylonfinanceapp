@@ -267,7 +267,6 @@ button.ti-cat__btn:focus-visible { outline: 2px solid var(--color-gold); outline
   .ti-detail--today       { order: 11; }
   .ti-card--left          { order: 12; }
   .ti-cats                { order: 13; }
-  .ti-review              { order: 14; }
   .ti-banks               { order: 15; }
   .ti-card { padding: 16px 18px; }
   .ti-card__value { font-size: 26px; }

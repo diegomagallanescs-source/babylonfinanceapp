@@ -10,16 +10,7 @@ export interface SpendingReviewRequest {
   today: string;
 }
 
-/** One purchase the review commented on. Amount, merchant and date come from the bank data, never from the AI. */
-export interface ReviewedChargeDto {
-  merchant: string;
-  amount: number;
-  date: string; // yyyy-MM-dd
-  category: string;
-  /** One sentence from the AI. */
-  comment: string;
-}
-
+/** Always the same shape: score, summary, okay purchases, over-budget purchases, then one line each from the two mentors. */
 export interface SpendingReviewResponseDto {
   kind: ReviewKind;
   start: string; // yyyy-MM-dd
@@ -28,11 +19,17 @@ export interface SpendingReviewResponseDto {
   /** Computed by the app, not the AI. */
   totalSpent: number;
   chargeCount: number;
-  verdict: string;
-  liked: ReviewedChargeDto[];
-  normal: ReviewedChargeDto[];
-  overspent: ReviewedChargeDto[];
-  tip: string;
+  /** What this period is judged against: that week's target, or the monthly budget. */
+  budget: number;
+  /** 1–10 (10 = great); null when there was no spending to judge. */
+  score: number | null;
+  summary: string;
+  okay: string;
+  overspent: string;
+  /** One sentence in the spirit of George Clason (imagined, not a real quote). */
+  clasonSays: string;
+  /** One sentence in the spirit of Graham Stephan (imagined, not a real quote). */
+  stephanSays: string;
   model: string;
   inputTokens: number;
   outputTokens: number;

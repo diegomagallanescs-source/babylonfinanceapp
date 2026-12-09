@@ -1,17 +1,9 @@
 namespace BabylonWealth.Core.DTOs.Responses;
 
-/// <summary>One purchase the review commented on. Amount, merchant and date come from the bank data, never from the AI.</summary>
-public class ReviewedChargeDto
-{
-    public string Merchant { get; set; } = string.Empty;
-    public decimal Amount { get; set; }
-    public DateOnly Date { get; set; }
-    public string Category { get; set; } = string.Empty;
-
-    /// <summary>One sentence from the AI.</summary>
-    public string Comment { get; set; } = string.Empty;
-}
-
+/// <summary>
+/// One AI review. Always the same shape: a score out of 10, an overall summary, a paragraph on the okay purchases,
+/// a paragraph on the over-budget or unnecessary ones, then one line each in the spirit of George Clason and Graham Stephan.
+/// </summary>
 public class SpendingReviewResponseDto
 {
     /// <summary>"week" or "month".</summary>
@@ -26,15 +18,29 @@ public class SpendingReviewResponseDto
     public decimal TotalSpent { get; set; }
     public int ChargeCount { get; set; }
 
-    /// <summary>Short overall take (1–2 sentences).</summary>
-    public string Verdict { get; set; } = string.Empty;
+    /// <summary>
+    /// The budget this period is judged against: that week's target from the Today page's plan
+    /// (the first week of a month gets more), or the whole monthly budget for a month.
+    /// </summary>
+    public decimal Budget { get; set; }
 
-    public IReadOnlyList<ReviewedChargeDto> Liked { get; set; } = [];
-    public IReadOnlyList<ReviewedChargeDto> Normal { get; set; } = [];
-    public IReadOnlyList<ReviewedChargeDto> Overspent { get; set; } = [];
+    /// <summary>1–10 (10 = great). Anchored to spending versus <see cref="Budget"/> by the app; null when there was no spending.</summary>
+    public int? Score { get; set; }
 
-    /// <summary>What to do better next time (1–2 sentences).</summary>
-    public string Tip { get; set; } = string.Empty;
+    /// <summary>Brief overall take on all the purchases together.</summary>
+    public string Summary { get; set; } = string.Empty;
+
+    /// <summary>Purchases that were okay or normal.</summary>
+    public string Okay { get; set; } = string.Empty;
+
+    /// <summary>Purchases that went over budget or weren't necessary, with the reason.</summary>
+    public string Overspent { get; set; } = string.Empty;
+
+    /// <summary>One sentence in the spirit of George Clason (imagined, not a real quote).</summary>
+    public string ClasonSays { get; set; } = string.Empty;
+
+    /// <summary>One sentence in the spirit of Graham Stephan (imagined, not a real quote).</summary>
+    public string StephanSays { get; set; } = string.Empty;
 
     /// <summary>Which model wrote it; empty when no AI call was needed (no charges).</summary>
     public string Model { get; set; } = string.Empty;

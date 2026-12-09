@@ -89,6 +89,22 @@ public static class MonthSpendingPlanner
         return targets;
     }
 
+    /// <summary>
+    /// The Sunday–Saturday week (cut off at the month's first and last day, exactly like the Today page's weeks)
+    /// that contains <paramref name="day"/>, with that week's budget target.
+    /// </summary>
+    public static (DateOnly Start, DateOnly End, decimal Target) WeekContaining(
+        DateOnly day, decimal budget, decimal firstWeekBudget)
+    {
+        var monthStart = new DateOnly(day.Year, day.Month, 1);
+        var monthEnd = new DateOnly(day.Year, day.Month, DateTime.DaysInMonth(day.Year, day.Month));
+        var ranges = WeekRanges(monthStart, monthEnd);
+        var targets = WeeklyTargets(ranges.Count, budget, firstWeekBudget);
+
+        var i = ranges.FindIndex(r => day >= r.Start && day <= r.End);
+        return (ranges[i].Start, ranges[i].End, targets[i]);
+    }
+
     /// <summary>Sunday–Saturday ranges; the first and last can be partial.</summary>
     private static List<(DateOnly Start, DateOnly End)> WeekRanges(DateOnly monthStart, DateOnly monthEnd)
     {

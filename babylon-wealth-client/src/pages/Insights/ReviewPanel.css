@@ -1,0 +1,58 @@
+/* ── AI review inside the month card ───────────────────── */
+.rv { display: flex; flex-direction: column; gap: 10px; }
+.rv-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.rv-btn { font-size: 13px; padding: 7px 14px; }
+.rv-hint { font-size: 12px; color: var(--color-text-muted); }
+
+.rv-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.rv-score-row { display: flex; align-items: center; gap: 14px; }
+.rv-score-row__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rv-result__total { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--color-text); }
+.rv-result__sub { font-size: 12px; color: var(--color-text-sub); }
+
+.rv-score {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  min-width: 76px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid currentColor;
+}
+.rv-score__num { font-family: var(--font-display); font-size: 30px; font-weight: 800; line-height: 1; }
+.rv-score__of { font-size: 12px; font-weight: 600; opacity: 0.8; }
+.rv-score--good { color: var(--color-positive); }
+.rv-score--ok { color: var(--color-gold); }
+.rv-score--bad { color: var(--color-negative); }
+
+.rv-summary { margin: 0; font-size: 14px; line-height: 1.55; color: var(--color-text); }
+
+.rv-section { border-left: 3px solid var(--color-text-muted); padding: 1px 0 1px 12px; display: flex; flex-direction: column; gap: 4px; }
+.rv-section--neg { border-left-color: var(--color-negative); }
+.rv-section__title { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-sub); }
+.rv-section--neg .rv-section__title { color: var(--color-negative); }
+.rv-section__text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--color-text-sub); }
+
+.rv-says { display: flex; flex-direction: column; gap: 8px; }
+.rv-quote { margin: 0; background: var(--color-gold-dim); border-radius: var(--radius-md); padding: 10px 12px; }
+.rv-quote__who { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-gold); }
+.rv-quote p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; font-style: italic; color: var(--color-text); }
+.rv-fineprint { margin: 0; font-size: 11px; color: var(--color-text-muted); }
+
+/* ═══════════ PHONE LAYOUT (≤ 768px) ═══════════ */
+@media (max-width: 768px) {
+  .rv-btn { flex: 1 1 auto; min-height: 40px; }
+  .rv-result { padding: 12px; }
+  .rv-score { min-width: 68px; }
+}
