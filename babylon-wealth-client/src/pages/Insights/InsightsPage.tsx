@@ -11,6 +11,7 @@ import type {
 import { longDate, shortDate } from './dates';
 import { MonthCategoriesCard } from './MonthCategoriesCard';
 import { MonthlySpendingCard } from './MonthlySpendingCard';
+import { ReviewCard } from './ReviewCard';
 import { TransactionList } from './TransactionList';
 import './InsightsPage.css';
 
@@ -268,6 +269,8 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
       <MonthlySpendingCard data={data} />
 
       <MonthCategoriesCard data={data} />
+
+      <ReviewCard today={data.date} />
 
       <section className="ti-panel ti-banks">
         <h2 className="ti-panel__title">Connected banks</h2>
