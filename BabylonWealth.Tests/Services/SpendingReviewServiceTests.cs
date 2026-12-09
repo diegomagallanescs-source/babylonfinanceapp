@@ -50,8 +50,8 @@ public class SpendingReviewServiceTests
     private Task<SpendingReviewResponseDto> Review(string kind = "week", DateOnly? date = null) =>
         _service.ReviewAsync(_userId, new SpendingReviewRequest { Kind = kind, Date = date ?? ThisWeek, Today = Today });
 
-    private static string Reply(int score = 7, string summary = "s", string okay = "o", string overspent = "x", string clason = "c", string stephan = "g") =>
-        $$"""{"score":{{score}},"summary":"{{summary}}","okay":"{{okay}}","overspent":"{{overspent}}","clason":"{{clason}}","stephan":"{{stephan}}"}""";
+    private static string Reply(int score = 7, string summary = "s", string okay = "o", string overspent = "x", string kamel = "k", string stephan = "g") =>
+        $$"""{"score":{{score}},"summary":"{{summary}}","okay":"{{okay}}","overspent":"{{overspent}}","kamel":"{{kamel}}","stephan":"{{stephan}}"}""";
 
     // ── Validation ────────────────────────────────────────────
 
@@ -261,9 +261,10 @@ public class SpendingReviewServiceTests
         var p = SpendingReviewService.SystemPrompt;
 
         Assert.Contains("Do NO arithmetic", p);
-        Assert.Contains("George Clason", p);
+        Assert.Contains("George Kamel", p);
+        Assert.Contains("Breaking Free from Broke", p);
         Assert.Contains("Graham Stephan", p);
-        foreach (var key in new[] { "\"score\"", "\"summary\"", "\"okay\"", "\"overspent\"", "\"clason\"", "\"stephan\"" })
+        foreach (var key in new[] { "\"score\"", "\"summary\"", "\"okay\"", "\"overspent\"", "\"kamel\"", "\"stephan\"" })
             Assert.Contains(key, p);
         Assert.Contains("LIFESTYLE CREEP", p);
         Assert.Contains("ends with one concrete piece of advice", p);
@@ -278,7 +279,7 @@ public class SpendingReviewServiceTests
         GivenCharges(Charge("Costco", 200m), Charge("Gucci", 900m, "Shopping"));
         GivenReply("""
             {"score":2,"summary":"A big week for the budget.","okay":"Costco was a normal stock-up.",
-             "overspent":"Gucci was a luxury you did not need.","clason":"A part of all you earn is yours to keep.",
+             "overspent":"Gucci was a luxury you did not need.","kamel":"A part of all you earn is yours to keep.",
              "stephan":"Stop buying handbags and invest."}
             """);
 
@@ -289,7 +290,7 @@ public class SpendingReviewServiceTests
         Assert.Equal("A big week for the budget.", result.Summary);
         Assert.Equal("Costco was a normal stock-up.", result.Okay);
         Assert.Equal("Gucci was a luxury you did not need.", result.Overspent);
-        Assert.Equal("A part of all you earn is yours to keep.", result.ClasonSays);
+        Assert.Equal("A part of all you earn is yours to keep.", result.KamelSays);
         Assert.Equal("Stop buying handbags and invest.", result.StephanSays);
         Assert.Equal("claude-test", result.Model);
         Assert.Equal(1200, result.InputTokens);
@@ -338,7 +339,7 @@ public class SpendingReviewServiceTests
             summary: "You spent $1,100.50 in total.",             // real total, written without matching cents format
             okay: "Costco at $200.50 was fine.",                   // real
             overspent: "Gucci at $999 was too much.",              // invented figure
-            clason: "Save $5000 first.",                           // invented figure
+            kamel: "Save $5000 first.",                           // invented figure
             stephan: "Skip it."));
 
         var result = await Review("week", FirstWeek);
@@ -346,7 +347,7 @@ public class SpendingReviewServiceTests
         Assert.Equal("You spent $1,100.50 in total.", result.Summary);
         Assert.Equal("Costco at $200.50 was fine.", result.Okay);
         Assert.Equal("Gucci at that much was too much.", result.Overspent);
-        Assert.Equal("Save that much first.", result.ClasonSays);
+        Assert.Equal("Save that much first.", result.KamelSays);
     }
 
     [Fact]
@@ -369,7 +370,7 @@ public class SpendingReviewServiceTests
         var result = await Review();
 
         Assert.Equal("Solid week.", result.Summary);
-        Assert.Equal("c", result.ClasonSays);
+        Assert.Equal("k", result.KamelSays);
     }
 
     [Fact]
@@ -390,13 +391,13 @@ public class SpendingReviewServiceTests
     public async Task ReviewAsync_CutsOverlongText()
     {
         GivenCharges(Charge("Costco", 100m));
-        GivenReply(Reply(summary: new string('x', 2000), okay: new string('y', 2000), clason: new string('z', 2000)));
+        GivenReply(Reply(summary: new string('x', 2000), okay: new string('y', 2000), kamel: new string('z', 2000)));
 
         var result = await Review();
 
         Assert.True(result.Summary.Length <= 501);
         Assert.True(result.Okay.Length <= 801);
-        Assert.True(result.ClasonSays.Length <= 401);
+        Assert.True(result.KamelSays.Length <= 401);
     }
 
     [Fact]

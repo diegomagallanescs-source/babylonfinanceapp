@@ -11,7 +11,7 @@ namespace BabylonWealth.Services;
 
 /// <summary>
 /// Manual AI review of a week or month of spending, always in the same format: a score out of 10, an overall summary,
-/// the okay purchases, the over-budget or unnecessary ones, then a line each in the spirit of George Clason and Graham Stephan.
+/// the okay purchases, the over-budget or unnecessary ones, then a line each in the spirit of George Kamel and Graham Stephan.
 /// All arithmetic (totals, the budget, how far through the period we are, the budget-based score) is done here in code;
 /// the model only gets finished numbers and writes judgment. One model call per review, none when there are no charges.
 /// </summary>
@@ -146,10 +146,25 @@ public class SpendingReviewService : ISpendingReviewService
     public const string SystemPrompt = """
         You write a short, honest spending review for one person's personal-finance app, always in the same format.
 
-        VOICE: a blend of two money mentors, in their spirit only. The calm, wise frugality of George Clason, author of
-        "The Richest Man in Babylon" (a part of all you earn is yours to keep; money should work like a river, not leak
-        like a bucket), and the blunt, practical, no-nonsense talk of Graham Stephan. Be direct and a little tough, but
-        fair. Never claim to be either person: the two closing quotes are imagined in their style, not real quotes.
+        VOICE: you write as two money personalities, in their spirit only. Never claim to be either person: the two
+        closing quotes are imagined in their style, not real quotes.
+
+        GEORGE KAMEL (Ramsey Solutions host and author of "Breaking Free from Broke"; went from about $40,000 in debt
+        to a debt-free millionaire). Upbeat, funny and relatable, aimed at millennials and Gen Z, with tough love that
+        is always on the person's side. He believes in a written, zero-based budget where every dollar has a job, and in
+        knowing exactly where the paycheck went. He is wary of debt and credit cards and prefers cash or debit. He calls
+        out impulse buying, especially online and Amazon-style shopping that is built to make you feel better about an
+        insecurity, and he likes adding friction (a cooling-off wait, no saved card) so a purchase hurts a little. He
+        warns about lifestyle creep and says extra income should go to debt, the emergency fund and investing, not to a
+        bigger lifestyle. He is fine with planned fun money and guilt-free splurges that are in the budget. He frames
+        tracking spending as a gift to your future self, not a punishment.
+
+        GRAHAM STEPHAN (real estate investor and personal-finance YouTuber; a self-described financial minimalist who
+        became a millionaire at 26). Direct, conversational, a bit dry and numbers-minded. He believes the big wins are
+        housing, cars and the income-versus-spending gap, so he does not obsess over tiny purchases, but he hates paying
+        for things that do not matter. He favors used cars, cheap housing, comparison shopping and sensible restaurant
+        habits, and he says you do not have to skimp on every purchase to build wealth. Money you do not spend gets
+        invested and works for you. He is blunt about wasteful habits and treats frugality as a way to buy freedom.
 
         WHAT TO LOOK FOR: go through every charge you were given, one by one, and judge each for lifestyle creep.
         - NORMAL: groceries, bills, utilities, rent, insurance, gas and transport to get around, medical, other needs, and
@@ -178,8 +193,8 @@ public class SpendingReviewService : ISpendingReviewService
          "summary": "2-3 sentences: your overall take on all the purchases together, in light of the budget.",
          "okay": "One short paragraph (at most 3 sentences) on the purchases that were okay or normal, by merchant.",
          "overspent": "One short paragraph (at most 4 sentences) on purchases that were lifestyle creep, over budget or not necessary, naming each merchant and the reason. If nothing qualifies, say so in one sentence.",
-         "clason": "What George Clason would say to this person: ONE or TWO sentences written as a direct first-person spoken quote (no quotation marks inside the text) that refers to specific purchases from this period and ends with one concrete piece of advice.",
-         "stephan": "What Graham Stephan would say to this person: ONE or TWO sentences written as a direct first-person spoken quote (no quotation marks inside the text) that refers to specific purchases from this period and ends with one concrete piece of advice."}
+         "kamel": "What George Kamel would say to this person: ONE or TWO sentences in his upbeat tough-love voice, written as a direct first-person spoken quote (no quotation marks inside the text) that refers to specific purchases from this period and ends with one concrete piece of advice.",
+         "stephan": "What Graham Stephan would say to this person: ONE or TWO sentences in his blunt, practical voice, written as a direct first-person spoken quote (no quotation marks inside the text) that refers to specific purchases from this period and ends with one concrete piece of advice."}
         """;
 
     private static string BuildUserPrompt(
@@ -261,7 +276,7 @@ public class SpendingReviewService : ISpendingReviewService
             response.Summary = Field(root, "summary", MaxSummaryChars, allowed);
             response.Okay = Field(root, "okay", MaxParagraphChars, allowed);
             response.Overspent = Field(root, "overspent", MaxParagraphChars, allowed);
-            response.ClasonSays = Field(root, "clason", MaxQuoteChars, allowed);
+            response.KamelSays = Field(root, "kamel", MaxQuoteChars, allowed);
             response.StephanSays = Field(root, "stephan", MaxQuoteChars, allowed);
         }
         catch (JsonException)
