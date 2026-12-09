@@ -265,8 +265,9 @@ public class SpendingReviewServiceTests
         Assert.Contains("Graham Stephan", p);
         foreach (var key in new[] { "\"score\"", "\"summary\"", "\"okay\"", "\"overspent\"", "\"clason\"", "\"stephan\"" })
             Assert.Contains(key, p);
-        Assert.Contains("Exactly ONE sentence", p);
-        Assert.Contains("never present anything as a real quote", p);
+        Assert.Contains("LIFESTYLE CREEP", p);
+        Assert.Contains("ends with one concrete piece of advice", p);
+        Assert.Contains("not real quotes", p);
     }
 
     // ── What comes back ───────────────────────────────────────
@@ -394,8 +395,8 @@ public class SpendingReviewServiceTests
         var result = await Review();
 
         Assert.True(result.Summary.Length <= 501);
-        Assert.True(result.Okay.Length <= 651);
-        Assert.True(result.ClasonSays.Length <= 281);
+        Assert.True(result.Okay.Length <= 801);
+        Assert.True(result.ClasonSays.Length <= 401);
     }
 
     [Fact]

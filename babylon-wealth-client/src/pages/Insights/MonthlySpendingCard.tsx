@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { formatCurrency, formatCurrencyWhole } from '../../utils/format';
 import type { MonthWeekDto, TodayInsightsResponseDto } from '../../types/plaid';
+import type { SpendingReviewResponseDto } from '../../types/review';
 import { monthLabel, weekLabel } from './dates';
 import { totalOf } from './charges';
+import { ReviewPanel } from './ReviewPanel';
 import { TransactionList } from './TransactionList';
 
 const WEEK_DETAIL_ID = 'ti-week-detail';
@@ -22,6 +24,18 @@ function fillPercent(w: MonthWeekDto): number {
 export function MonthlySpendingCard({ data }: { data: TodayInsightsResponseDto }) {
   const { monthWeeks: weeks } = data;
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
+  // Finished AI reviews, kept here so closing a week or hiding a review never costs another AI call.
+  const [reviews, setReviews] = useState<Record<string, SpendingReviewResponseDto>>({});
+  const [hiddenReviews, setHiddenReviews] = useState<Record<string, boolean>>({});
+  const reviewProps = (key: string) => ({
+    result: reviews[key],
+    hidden: hiddenReviews[key] ?? false,
+    onResult: (r: SpendingReviewResponseDto) => {
+      setReviews((cur) => ({ ...cur, [key]: r }));
+      setHiddenReviews((cur) => ({ ...cur, [key]: false }));
+    },
+    onToggleHidden: () => setHiddenReviews((cur) => ({ ...cur, [key]: !cur[key] })),
+  });
 
   const gap = Math.abs(data.monthlyBudget - data.projectedMonthTotal);
   const good = data.onTrack;
@@ -108,9 +122,12 @@ export function MonthlySpendingCard({ data }: { data: TodayInsightsResponseDto }
               <button type="button" className="btn btn--ghost" onClick={() => setSelectedStart(null)}>Close</button>
             </div>
           </div>
+          <ReviewPanel kind="week" date={selected.startDate} today={data.date} {...reviewProps(`week:${selected.startDate}`)} />
           <TransactionList items={selectedCharges} empty="No charges this week." />
         </div>
       )}
+
+      <ReviewPanel kind="month" date={data.date} today={data.date} {...reviewProps(`month:${data.date.slice(0, 7)}`)} />
 
       <p className="ti-month__note">
         Plan: {formatCurrencyWhole(weeks[0].target)} for the first week, then about{' '}
