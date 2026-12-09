@@ -95,7 +95,7 @@ namespace Babylon.Api
                 // Dev-only troubleshooting: say WHICH config source supplied each Plaid setting and how long
                 // the value is — never the value itself. Answers "is my secret actually being read?".
                 var root = (IConfigurationRoot)builder.Configuration;
-                foreach (var key in new[] { "Plaid:Environment", "Plaid:ClientId", "Plaid:Secret", "Plaid:TokenEncryptionKey" })
+                foreach (var key in new[] { "Plaid:Environment", "Plaid:ClientId", "Plaid:Secret", "Plaid:TokenEncryptionKey", "Anthropic:ApiKey" })
                 {
                     string? source = null;
                     string? value = null;

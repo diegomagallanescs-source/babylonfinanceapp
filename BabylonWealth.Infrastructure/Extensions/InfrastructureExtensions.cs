@@ -113,6 +113,10 @@ public static class InfrastructureExtensions
         services.AddHttpClient<IPlaidClient, PlaidClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton<ITokenProtector, AesGcmTokenProtector>();
 
+        // ── AI (Claude) ───────────────────────────────────────────
+        services.Configure<AnthropicOptions>(configuration.GetSection(AnthropicOptions.SectionName));
+        services.AddSingleton<IAiClient, AnthropicAiClient>();
+
         return services;
     }
 

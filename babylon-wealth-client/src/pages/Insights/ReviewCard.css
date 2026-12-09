@@ -1,0 +1,88 @@
+/* ── AI review card ─────────────────────────────────────── */
+.ti-review { display: flex; flex-direction: column; gap: 14px; }
+.rv-header { display: flex; flex-direction: column; gap: 4px; }
+.rv-intro { margin: 0; font-size: 13px; color: var(--color-text-sub); }
+
+.rv-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+
+.rv-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.rv-toggle__btn {
+  background: transparent;
+  border: 0;
+  color: var(--color-text-sub);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 18px;
+  cursor: pointer;
+}
+.rv-toggle__btn--on { background: var(--color-gold-dim); color: var(--color-gold); }
+
+.rv-select { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rv-select__label { font-size: 11px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.rv-select select {
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 10px;
+  max-width: 100%;
+}
+
+.rv-note { margin: 0; font-size: 12px; color: var(--color-text-muted); }
+
+/* ── Result ─────────────────────────────────────────────── */
+.rv-result { display: flex; flex-direction: column; gap: 16px; border-top: 1px solid var(--color-border); padding-top: 16px; }
+.rv-result__summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.rv-result__total { font-family: var(--font-display); font-size: 24px; font-weight: 700; color: var(--color-text); }
+.rv-result__sub { font-size: 13px; color: var(--color-text-sub); }
+.rv-verdict { margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-text); }
+
+.rv-group { display: flex; flex-direction: column; gap: 8px; }
+.rv-group__title { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.rv-group--pos .rv-group__title { color: var(--color-positive); }
+.rv-group--neutral .rv-group__title { color: var(--color-text-sub); }
+.rv-group--neg .rv-group__title { color: var(--color-negative); }
+
+.rv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rv-item {
+  border: 1px solid var(--color-border);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rv-group--pos .rv-item { border-left-color: var(--color-positive); }
+.rv-group--neutral .rv-item { border-left-color: var(--color-text-muted); }
+.rv-group--neg .rv-item { border-left-color: var(--color-negative); }
+.rv-item__top { display: flex; justify-content: space-between; gap: 12px; }
+.rv-item__merchant { font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.rv-item__amount { font-weight: 600; color: var(--color-text); white-space: nowrap; }
+.rv-item__meta { font-size: 12px; color: var(--color-text-muted); }
+.rv-item__comment { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--color-text-sub); }
+
+.rv-tip {
+  background: var(--color-gold-dim);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+.rv-tip__label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-gold); }
+.rv-tip p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--color-text); }
+
+/* ═══════════ PHONE LAYOUT (≤ 768px) ═══════════ */
+@media (max-width: 768px) {
+  .rv-controls { flex-direction: column; align-items: stretch; }
+  .rv-toggle { align-self: flex-start; }
+  .rv-select select { width: 100%; }
+  .rv-go { width: 100%; }
+  .rv-result__total { font-size: 22px; }
+}
