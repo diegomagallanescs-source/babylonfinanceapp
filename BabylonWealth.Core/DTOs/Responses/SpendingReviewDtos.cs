@@ -2,7 +2,7 @@ namespace BabylonWealth.Core.DTOs.Responses;
 
 /// <summary>
 /// One AI review. Always the same shape: a score out of 10, an overall summary, a paragraph on the okay purchases,
-/// a paragraph on the over-budget or unnecessary ones, then one line each in the spirit of George Clason and Graham Stephan.
+/// a paragraph on the over-budget or unnecessary ones, then one line each in the spirit of George Kamel and Graham Stephan.
 /// </summary>
 public class SpendingReviewResponseDto
 {
@@ -36,8 +36,8 @@ public class SpendingReviewResponseDto
     /// <summary>Purchases that went over budget or weren't necessary, with the reason.</summary>
     public string Overspent { get; set; } = string.Empty;
 
-    /// <summary>One sentence in the spirit of George Clason (imagined, not a real quote).</summary>
-    public string ClasonSays { get; set; } = string.Empty;
+    /// <summary>One or two sentences in the spirit of George Kamel (imagined, not a real quote).</summary>
+    public string KamelSays { get; set; } = string.Empty;
 
     /// <summary>One sentence in the spirit of Graham Stephan (imagined, not a real quote).</summary>
     public string StephanSays { get; set; } = string.Empty;
