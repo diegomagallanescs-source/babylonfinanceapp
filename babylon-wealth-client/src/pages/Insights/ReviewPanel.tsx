@@ -54,7 +54,7 @@ function Result({ r }: { r: SpendingReviewResponseDto }) {
       <Section title="Okay or normal" tone="neutral" text={r.okay} />
       <Section title="Lifestyle creep or not needed" tone="neg" text={r.overspent} />
       <div className="rv-says">
-        <Quote who="George Clason" text={r.clasonSays} />
+        <Quote who="George Kamel" text={r.kamelSays} />
         <Quote who="Graham Stephan" text={r.stephanSays} />
       </div>
       <p className="rv-fineprint">The two quotes are imagined in their style, not real quotes.</p>

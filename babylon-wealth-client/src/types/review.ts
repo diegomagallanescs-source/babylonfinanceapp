@@ -26,8 +26,8 @@ export interface SpendingReviewResponseDto {
   summary: string;
   okay: string;
   overspent: string;
-  /** One sentence in the spirit of George Clason (imagined, not a real quote). */
-  clasonSays: string;
+  /** One or two sentences in the spirit of George Kamel (imagined, not a real quote). */
+  kamelSays: string;
   /** One sentence in the spirit of Graham Stephan (imagined, not a real quote). */
   stephanSays: string;
   model: string;
