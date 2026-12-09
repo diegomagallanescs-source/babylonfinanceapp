@@ -54,24 +54,36 @@ export interface PeriodOption {
   date: string;
 }
 
-const WEEK_NAMES = ['This week', 'Last week', '2 weeks ago', '3 weeks ago'];
+/**
+ * The Today page's week containing a day: Sunday–Saturday, cut off at the month's first and last day
+ * (so Dec 1–5 is "week one" and never reaches back into November).
+ */
+function weekSegment(day: Date): { start: Date; end: Date } {
+  const sunday = new Date(day.getFullYear(), day.getMonth(), day.getDate() - day.getDay());
+  const saturday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 6);
+  const monthStart = new Date(day.getFullYear(), day.getMonth(), 1);
+  const monthEnd = new Date(day.getFullYear(), day.getMonth() + 1, 0);
+  return { start: sunday < monthStart ? monthStart : sunday, end: saturday > monthEnd ? monthEnd : saturday };
+}
 
 /**
- * The periods someone can ask for a review of, newest first: the last four weeks (Sunday–Saturday, like the
- * Today page) or the last three months.
+ * The periods someone can ask for a review of, newest first: the last four weeks (the same weeks the Today page
+ * shows, each judged against its own budget) or the last three months.
  */
 export function reviewPeriods(kind: 'week' | 'month', todayIso: string): PeriodOption[] {
   const [y, m, d] = parts(todayIso);
-  const today = new Date(y, m - 1, d);
 
   if (kind === 'week') {
-    const sunday = new Date(y, m - 1, d - today.getDay());
-    return WEEK_NAMES.map((name, i) => {
-      const start = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() - 7 * i);
-      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    const options: PeriodOption[] = [];
+    let day = new Date(y, m - 1, d);
+    for (let i = 0; i < 4; i++) {
+      const { start, end } = weekSegment(day);
       const startIso = isoOf(start);
-      return { label: `${name} · ${shortDate(startIso)} – ${shortDate(isoOf(end))}`, date: startIso };
-    });
+      const range = `${shortDate(startIso)} – ${shortDate(isoOf(end))}`;
+      options.push({ label: i === 0 ? `This week · ${range}` : range, date: startIso });
+      day = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1); // the day before this week began
+    }
+    return options;
   }
 
   return [0, 1, 2].map((i) => {

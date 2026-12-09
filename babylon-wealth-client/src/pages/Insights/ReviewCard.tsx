@@ -1,55 +1,68 @@
 import { useMemo, useState } from 'react';
 import { reviewErrorMessage, useSpendingReview } from '../../hooks/useSpendingReview';
-import { formatCurrency } from '../../utils/format';
-import type { ReviewKind, ReviewedChargeDto, SpendingReviewResponseDto } from '../../types/review';
+import { formatCurrency, formatCurrencyWhole } from '../../utils/format';
+import type { ReviewKind, SpendingReviewResponseDto } from '../../types/review';
 import { reviewPeriods, shortDate } from './dates';
 import './ReviewCard.css';
 
-function Group({ title, tone, items }: { title: string; tone: 'pos' | 'neutral' | 'neg'; items: ReviewedChargeDto[] }) {
-  if (items.length === 0) return null;
+/** Green when spending fits the budget, gold when it's close, red when it's well over. */
+function scoreTone(score: number): 'good' | 'ok' | 'bad' {
+  if (score >= 8) return 'good';
+  if (score >= 5) return 'ok';
+  return 'bad';
+}
+
+function Section({ title, tone, text }: { title: string; tone: 'neutral' | 'neg'; text: string }) {
+  if (!text) return null;
   return (
-    <section className={`rv-group rv-group--${tone}`}>
-      <h3 className="rv-group__title">{title}</h3>
-      <ul className="rv-list">
-        {items.map((c) => (
-          <li key={`${c.date}-${c.merchant}-${c.amount}`} className="rv-item">
-            <div className="rv-item__top">
-              <span className="rv-item__merchant">{c.merchant}</span>
-              <span className="rv-item__amount">{formatCurrency(c.amount)}</span>
-            </div>
-            <div className="rv-item__meta">{shortDate(c.date)} · {c.category}</div>
-            {c.comment && <p className="rv-item__comment">{c.comment}</p>}
-          </li>
-        ))}
-      </ul>
+    <section className={`rv-section rv-section--${tone}`}>
+      <h3 className="rv-section__title">{title}</h3>
+      <p className="rv-section__text">{text}</p>
     </section>
   );
 }
 
 function Result({ r }: { r: SpendingReviewResponseDto }) {
-  const empty = r.liked.length + r.normal.length + r.overspent.length === 0;
   return (
     <div className="rv-result" aria-live="polite">
-      <div className="rv-result__summary">
-        <span className="rv-result__total">{formatCurrency(r.totalSpent)}</span>
-        <span className="rv-result__sub">
-          across {r.chargeCount} {r.chargeCount === 1 ? 'charge' : 'charges'}
-          {' · '}{shortDate(r.start)} – {shortDate(r.end)}
-          {r.inProgress && ' · still in progress'}
-        </span>
+      <div className="rv-score-row">
+        {r.score !== null && (
+          <div className={`rv-score rv-score--${scoreTone(r.score)}`} aria-label={`Score ${r.score} out of 10`}>
+            <span className="rv-score__num">{r.score}</span>
+            <span className="rv-score__of">/ 10</span>
+          </div>
+        )}
+        <div className="rv-score-row__text">
+          <span className="rv-result__total">{formatCurrency(r.totalSpent)}</span>
+          <span className="rv-result__sub">
+            of your {formatCurrencyWhole(r.budget)} {r.kind === 'week' ? 'week' : 'monthly'} budget
+            {' · '}{r.chargeCount} {r.chargeCount === 1 ? 'charge' : 'charges'}
+          </span>
+          <span className="rv-result__sub">
+            {shortDate(r.start)} – {shortDate(r.end)}{r.inProgress && ' · still in progress'}
+          </span>
+        </div>
       </div>
 
-      {r.verdict && <p className="rv-verdict">{r.verdict}</p>}
+      {r.summary && <p className="rv-summary">{r.summary}</p>}
 
-      <Group title="Liked" tone="pos" items={r.liked} />
-      <Group title="Normal" tone="neutral" items={r.normal} />
-      <Group title="Overspent or not needed" tone="neg" items={r.overspent} />
-      {empty && r.chargeCount > 0 && <p className="ti-empty">No individual purchases were singled out.</p>}
+      <Section title="Okay or normal" tone="neutral" text={r.okay} />
+      <Section title="Over budget or not needed" tone="neg" text={r.overspent} />
 
-      {r.tip && (
-        <div className="rv-tip">
-          <span className="rv-tip__label">Do better next time</span>
-          <p>{r.tip}</p>
+      {(r.clasonSays || r.stephanSays) && (
+        <div className="rv-says">
+          {r.clasonSays && (
+            <blockquote className="rv-quote">
+              <span className="rv-quote__who">George Clason would say</span>
+              <p>{r.clasonSays}</p>
+            </blockquote>
+          )}
+          {r.stephanSays && (
+            <blockquote className="rv-quote">
+              <span className="rv-quote__who">Graham Stephan would say</span>
+              <p>{r.stephanSays}</p>
+            </blockquote>
+          )}
         </div>
       )}
     </div>
@@ -84,7 +97,9 @@ export function ReviewCard({ today }: { today: string }) {
     <section className="ti-panel ti-review" aria-label="AI review">
       <header className="rv-header">
         <h2 className="ti-panel__title">AI review</h2>
-        <p className="rv-intro">A blunt, frugal second opinion, in the spirit of Arkad and Graham Stephan.</p>
+        <p className="rv-intro">
+          A score for how you did against your budget, then a blunt, frugal take in the spirit of George Clason and Graham Stephan.
+        </p>
       </header>
 
       <div className="rv-controls">
@@ -121,6 +136,7 @@ export function ReviewCard({ today }: { today: string }) {
 
       <p className="rv-note">
         Each review is one AI call and costs a few cents. Only merchant, date, category and amount are sent. No account details.
+        The two closing lines are imagined in their style, not real quotes.
       </p>
 
       {review.isError && <p className="ti-error" role="alert">{reviewErrorMessage(review.error)}</p>}
