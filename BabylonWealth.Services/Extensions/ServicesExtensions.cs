@@ -30,6 +30,7 @@ public static class ServicesExtensions
         services.AddScoped<IProjectionService, ProjectionService>();
         services.AddScoped<IPlaidService, PlaidService>();
         services.AddScoped<ISpendingHistoryService, SpendingHistoryService>();
+        services.AddScoped<ISpendingReviewService, SpendingReviewService>();
         return services;
     }
 }

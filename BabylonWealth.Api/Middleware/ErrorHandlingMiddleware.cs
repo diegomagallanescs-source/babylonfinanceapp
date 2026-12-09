@@ -36,6 +36,14 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message, code = ex.ErrorCode }));
         }
+        catch (AiServiceException ex)
+        {
+            // The AI provider failed (no credits, rate limit, outage, refusal). Not our server failing; the message is user-safe.
+            logger.LogWarning(ex, "AI service error: {Message}", ex.Message);
+            context.Response.StatusCode = (int)HttpStatusCode.BadGateway;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message }));
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception");

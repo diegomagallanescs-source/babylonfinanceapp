@@ -39,6 +39,13 @@ public interface IPlaidService
     Task<PlaidMonthBreakdownDto?> GetMonthBreakdownAsync(Guid userId, int year, int month);
 
     /// <summary>
+    /// Every counted charge between two dates (inclusive), newest first, using the same rules as the Today page
+    /// (transfers and card payments left out, category overrides applied).
+    /// Returns null if no bank is linked or any linked bank couldn't be read.
+    /// </summary>
+    Task<IReadOnlyList<PlaidTransactionDto>?> GetSpendingChargesAsync(Guid userId, DateOnly start, DateOnly end);
+
+    /// <summary>
     /// Live snapshot of today across all linked banks: balances, today's spending, 30-day pace, top categories.
     /// Nothing is persisted — it is computed from Plaid on each call.
     /// </summary>

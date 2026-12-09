@@ -168,6 +168,30 @@ public class PlaidService : IPlaidService
         return new PlaidMonthBreakdownDto { Year = year, Month = month, TotalSpent = total, Categories = categories };
     }
 
+    public async Task<IReadOnlyList<PlaidTransactionDto>?> GetSpendingChargesAsync(Guid userId, DateOnly start, DateOnly end)
+    {
+        var items = await CurrentEnvironmentItemsAsync(userId);
+        if (items.Count == 0) return null;
+
+        var loads = await Task.WhenAll(items.Select(i => LoadTransactionsOnlyAsync(i, start, end)));
+        if (loads.Any(l => !l.Readable)) return null;
+
+        return loads.SelectMany(l => l.Transactions)
+            .Where(t => t.Date >= start && t.Date <= end && IsSpending(t))
+            .OrderByDescending(t => t.Date).ThenByDescending(t => t.Amount)
+            .Select(t => new PlaidTransactionDto
+            {
+                TransactionId = t.TransactionId,
+                AccountName = "Account", // not needed here — and kept out of anything sent to the AI
+                Name = string.IsNullOrWhiteSpace(t.MerchantName) ? t.Name : t.MerchantName,
+                Amount = t.Amount,
+                Date = t.Date,
+                Pending = t.Pending,
+                Category = PrettyCategory(t.CategoryPrimary)
+            })
+            .ToList();
+    }
+
     public async Task<TodayInsightsResponseDto> GetTodayInsightsAsync(Guid userId, DateOnly today)
     {
         var items = await CurrentEnvironmentItemsAsync(userId);
