@@ -15,7 +15,14 @@ public interface IPlaidClient
     /// <summary>Swaps the one-time public_token from Plaid Link for a permanent access_token.</summary>
     Task<PlaidTokenExchange> ExchangePublicTokenAsync(string publicToken, CancellationToken ct = default);
 
+    /// <summary>Accounts with Plaid's saved balances. Free, but usually only updated about once a day.</summary>
     Task<IReadOnlyList<PlaidAccount>> GetAccountsAsync(string accessToken, CancellationToken ct = default);
+
+    /// <summary>
+    /// Accounts with balances read from the bank right now. Slow (seconds), and Plaid bills every successful
+    /// call — only use it when the user explicitly asks, never from a page load or a background job.
+    /// </summary>
+    Task<IReadOnlyList<PlaidAccount>> GetLiveAccountsAsync(string accessToken, CancellationToken ct = default);
 
     /// <summary>All transactions between the two dates (inclusive), paged internally.</summary>
     Task<IReadOnlyList<PlaidTransaction>> GetTransactionsAsync(

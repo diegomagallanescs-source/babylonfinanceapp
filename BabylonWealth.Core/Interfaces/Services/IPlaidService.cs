@@ -46,9 +46,13 @@ public interface IPlaidService
     Task<IReadOnlyList<PlaidTransactionDto>?> GetSpendingChargesAsync(Guid userId, DateOnly start, DateOnly end);
 
     /// <summary>
-    /// Live snapshot of today across all linked banks: balances, today's spending, 30-day pace, top categories.
+    /// Snapshot of today across all linked banks: balances, today's spending, 30-day pace, top categories.
     /// Nothing is persisted — it is computed from Plaid on each call.
     /// </summary>
     /// <param name="today">The user's local date (the browser knows their time zone; the server doesn't).</param>
-    Task<TodayInsightsResponseDto> GetTodayInsightsAsync(Guid userId, DateOnly today);
+    /// <param name="liveBalances">
+    /// True = read balances from the banks right now (Plaid bills one call per bank). False = Plaid's saved balances, free.
+    /// A bank that can't answer live falls back to its saved balance.
+    /// </param>
+    Task<TodayInsightsResponseDto> GetTodayInsightsAsync(Guid userId, DateOnly today, bool liveBalances = false);
 }

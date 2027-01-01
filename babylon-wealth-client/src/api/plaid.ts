@@ -21,8 +21,11 @@ export const removePlaidItem = (id: string) => client.delete(`/plaid/items/${id}
 export const fetchPlaidNetWorth = () =>
   client.get<PlaidNetWorthDto>('/plaid/networth').then((r) => r.data);
 
-/** `date` is the user's LOCAL date (yyyy-MM-dd) — the server can't know their time zone. */
-export const fetchTodayInsights = (date: string) =>
+/**
+ * `date` is the user's LOCAL date (yyyy-MM-dd) — the server can't know their time zone.
+ * `live` reads balances from the banks right now. Plaid bills one call per bank, so only the Refresh button passes it.
+ */
+export const fetchTodayInsights = (date: string, live = false) =>
   client
-    .get<TodayInsightsResponseDto>('/plaid/insights/today', { params: { date } })
+    .get<TodayInsightsResponseDto>('/plaid/insights/today', { params: live ? { date, live } : { date } })
     .then((r) => r.data);

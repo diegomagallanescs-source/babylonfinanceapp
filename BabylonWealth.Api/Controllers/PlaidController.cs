@@ -94,15 +94,16 @@ public class PlaidController : ControllerBase
 
     /// <summary>Today across all linked banks: balances, today's spending, 30-day pace, top categories.</summary>
     /// <param name="date">The user's local date (yyyy-MM-dd). Defaults to today in UTC.</param>
-    /// <response code="200">Live insights computed from Plaid.</response>
+    /// <param name="live">True reads balances from the banks right now; Plaid bills one call per bank. Only the Refresh button sends it.</param>
+    /// <response code="200">Insights computed from Plaid.</response>
     /// <response code="401">Missing or invalid JWT.</response>
     [HttpGet("insights/today")]
     [ProducesResponseType(typeof(TodayInsightsResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<TodayInsightsResponseDto>> GetTodayInsights([FromQuery] DateOnly? date)
+    public async Task<ActionResult<TodayInsightsResponseDto>> GetTodayInsights([FromQuery] DateOnly? date, [FromQuery] bool live = false)
     {
         var today = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        return Ok(await _plaidService.GetTodayInsightsAsync(GetUserId(), today));
+        return Ok(await _plaidService.GetTodayInsightsAsync(GetUserId(), today, live));
     }
 
     private Guid GetUserId() =>
