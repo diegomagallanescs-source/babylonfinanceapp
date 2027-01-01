@@ -27,6 +27,8 @@ export interface PlaidItemStatusDto {
   institutionName: string;
   health: PlaidItemHealth;
   message: string | null;
+  /** Null unless live balances were asked for. False = Plaid's saved balance is shown; `message` says why. */
+  liveBalance: boolean | null;
 }
 
 export interface PlaidAccountDto {

@@ -65,6 +65,15 @@ The Portfolio tab's history is built from one snapshot per day, taken automatica
 - The UTC date decides "today": after ~4–5 pm Pacific the snapshot belongs to the next UTC day.
 - `POST /api/v1/networth/snapshot` takes today's snapshot on demand (same rules).
 
+## Live balances (Refresh button)
+
+- Page loads, the Portfolio tab and the daily snapshot use `accounts/get`: free, but a saved copy Plaid usually updates about once a day.
+- **Refresh** on the Today tab uses `accounts/balance/get`, which asks each bank directly. Plaid bills **one call per linked bank per click**
+  (its billing page lists Balance as available on Trial plans), so nothing may call it automatically.
+- It usually takes about 3 seconds and can take 10 or more. Production limits are 5 calls a minute and 30 an hour per bank.
+- If a bank can't answer live, its saved balance is shown and the page says so. A bank that needs a re-login reports that instead.
+- New transactions are not forced; they still arrive on Plaid's schedule (one to four times a day).
+
 ## Endpoints
 
 ```
@@ -72,7 +81,8 @@ POST   /plaid/link-token
 POST   /plaid/exchange
 GET    /plaid/items
 DELETE /plaid/items/{id}
-GET    /plaid/insights/today?date=yyyy-MM-dd   # user's local date
+GET    /plaid/insights/today?date=yyyy-MM-dd   # user's local date; Plaid's saved balances
+GET    /plaid/insights/today?date=…&live=true  # live balances; billed by Plaid, Refresh button only
 ```
 
 ## Not built yet

@@ -75,6 +75,12 @@ public record PlaidItemStatusDto
     public string InstitutionName { get; init; } = string.Empty;
     public PlaidItemHealth Health { get; init; }
     public string? Message { get; init; }
+
+    /// <summary>
+    /// Null unless live balances were asked for. False = the bank couldn't give one, so Plaid's saved balance
+    /// is shown instead and Message says why.
+    /// </summary>
+    public bool? LiveBalance { get; init; }
 }
 
 public record PlaidAccountDto

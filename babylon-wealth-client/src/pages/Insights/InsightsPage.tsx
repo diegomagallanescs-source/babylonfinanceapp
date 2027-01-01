@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { ConnectBankButton } from '../../components/ConnectBankButton';
 import { PageInfoTooltip } from '../../components/PageInfoTooltip';
-import { useRemovePlaidItem, useTodayInsights } from '../../hooks/usePlaid';
+import { localDateString, useRefreshLiveBalances, useRemovePlaidItem, useTodayInsights } from '../../hooks/usePlaid';
 import { formatCurrency } from '../../utils/format';
 import type {
   PlaidAccountDto,
   PlaidItemStatusDto,
   TodayInsightsResponseDto,
 } from '../../types/plaid';
+import { NEXT_SORT, SORT_LABEL, readSavedSort, saveSort, sortAccounts, type AccountSort } from './accountSort';
+import { cashLabel } from './cashLabels';
 import { longDate, shortDate } from './dates';
 import { MonthCategoriesCard } from './MonthCategoriesCard';
 import { MonthlySpendingCard } from './MonthlySpendingCard';
@@ -93,6 +95,22 @@ function BalanceList({ accounts, empty }: { accounts: PlaidAccountDto[]; empty: 
   );
 }
 
+/** Cycles by bank → highest first → lowest first. Hidden when there is nothing to reorder. */
+function SortButton({ count, sort, onSort }: { count: number; sort: AccountSort; onSort: (s: AccountSort) => void }) {
+  if (count < 2) return null;
+  const next = NEXT_SORT[sort];
+  return (
+    <button
+      type="button"
+      className="btn btn--ghost"
+      onClick={() => onSort(next)}
+      title={`Switch to: ${SORT_LABEL[next]}`}
+    >
+      Sort: {SORT_LABEL[sort]}
+    </button>
+  );
+}
+
 const HEALTH_TEXT: Record<PlaidItemStatusDto['health'], string> = {
   Ready: 'Connected',
   Preparing: 'Syncing first transactions…',
@@ -129,6 +147,30 @@ function BanksPanel({ items }: { items: PlaidItemStatusDto[] }) {
   );
 }
 
+/** Cash accounts: what the money is for in bold, then which account it sits in. */
+function CashList({ accounts }: { accounts: PlaidAccountDto[] }) {
+  if (accounts.length === 0) return <p className="ti-empty">No checking or savings accounts linked.</p>;
+  return (
+    <ul className="ti-acct-list">
+      {accounts.map((a) => {
+        const label = cashLabel(a);
+        return (
+          <li key={`${a.itemId}-${a.accountId}`} className="ti-acct">
+            <div>
+              <div className="ti-acct__purpose">{label?.purpose ?? a.name}</div>
+              <div className="ti-acct__account">
+                {label?.account ?? `${a.institutionName} · ${a.subtype ?? a.type}`}
+                {a.mask && <span className="ti-acct__mask"> ••{a.mask}</span>}
+              </div>
+            </div>
+            <div className="ti-acct__bal">{a.current == null ? '—' : formatCurrency(a.current)}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // ── Detail panel under a row of cards ────────────────────────
 
 type PanelKey = 'month' | 'today' | 'cash' | 'credit' | 'loans';
@@ -136,9 +178,9 @@ type PanelKey = 'month' | 'today' | 'cash' | 'credit' | 'loans';
 const TOP_PANELS: PanelKey[] = ['month', 'today'];
 const BOTTOM_PANELS: PanelKey[] = ['cash', 'credit', 'loans'];
 
-function DetailPanel({ panel, title, total, onClose, children }: {
+function DetailPanel({ panel, title, total, action, onClose, children }: {
   /** Which card opened it; the phone layout uses this to keep the panel right under that card. */
-  panel: PanelKey; title: string; total: string; onClose: () => void; children: React.ReactNode;
+  panel: PanelKey; title: string; total: string; action?: React.ReactNode; onClose: () => void; children: React.ReactNode;
 }) {
   return (
     <section id={DETAIL_ID} className={`ti-panel ti-detail ti-detail--${panel}`} aria-label={title}>
@@ -146,6 +188,7 @@ function DetailPanel({ panel, title, total, onClose, children }: {
         <h2 className="ti-panel__title">{title}</h2>
         <div className="ti-detail__right">
           <span className="ti-detail__total">{total}</span>
+          {action}
           <button type="button" className="btn btn--ghost" onClick={onClose} aria-label={`Close ${title}`}>Close</button>
         </div>
       </header>
@@ -154,9 +197,17 @@ function DetailPanel({ panel, title, total, onClose, children }: {
   );
 }
 
-function PanelBody({ open, data, onClose }: { open: PanelKey; data: TodayInsightsResponseDto; onClose: () => void }) {
-  const ofType = (type: string) => data.accounts.filter((a) => a.type === type);
+function PanelBody({ open, data, sort, onSort, onClose }: {
+  open: PanelKey;
+  data: TodayInsightsResponseDto;
+  sort: AccountSort;
+  onSort: (s: AccountSort) => void;
+  onClose: () => void;
+}) {
+  const ofType = (type: string) => sortAccounts(data.accounts.filter((a) => a.type === type), sort);
   const withBalance = (type: string) => ofType(type).filter((a) => (a.current ?? 0) !== 0);
+
+  const sortButton = (accounts: PlaidAccountDto[]) => <SortButton count={accounts.length} sort={sort} onSort={onSort} />;
 
   switch (open) {
     case 'month':
@@ -173,19 +224,19 @@ function PanelBody({ open, data, onClose }: { open: PanelKey; data: TodayInsight
       );
     case 'cash':
       return (
-        <DetailPanel panel={open} title="Where your cash is" total={formatCurrency(data.cashTotal)} onClose={onClose}>
-          <BalanceList accounts={ofType('depository')} empty="No checking or savings accounts linked." />
+        <DetailPanel panel={open} title="Where your cash is" total={formatCurrency(data.cashTotal)} action={sortButton(ofType('depository'))} onClose={onClose}>
+          <CashList accounts={ofType('depository')} />
         </DetailPanel>
       );
     case 'credit':
       return (
-        <DetailPanel panel={open} title="Cards with a balance" total={formatCurrency(data.creditOwed)} onClose={onClose}>
+        <DetailPanel panel={open} title="Cards with a balance" total={formatCurrency(data.creditOwed)} action={sortButton(withBalance('credit'))} onClose={onClose}>
           <BalanceList accounts={withBalance('credit')} empty="No credit cards with a balance." />
         </DetailPanel>
       );
     case 'loans':
       return (
-        <DetailPanel panel={open} title="Loans with a balance" total={formatCurrency(data.loanOwed)} onClose={onClose}>
+        <DetailPanel panel={open} title="Loans with a balance" total={formatCurrency(data.loanOwed)} action={sortButton(withBalance('loan'))} onClose={onClose}>
           <BalanceList accounts={withBalance('loan')} empty="No loans with a balance. Plaid only shows loans your bank shares." />
         </DetailPanel>
       );
@@ -194,11 +245,30 @@ function PanelBody({ open, data, onClose }: { open: PanelKey; data: TodayInsight
 
 // ── Page ─────────────────────────────────────────────────────
 
+/** Says which banks couldn't give a live balance, so an unchanged number after Refresh isn't a mystery. */
+function LiveBalanceNotice({ items }: { items: PlaidItemStatusDto[] }) {
+  const missed = items.filter((i) => i.liveBalance === false);
+  if (missed.length === 0) return null;
+  return (
+    <div className="ti-error" role="status">
+      {missed.map((i) => (
+        <div key={i.itemId}>
+          No live balance from {i.institutionName}, so Plaid's last saved one is shown.{i.message ? ` (${i.message})` : ''}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
   // One panel at a time: clicking another card swaps it, clicking the open card closes it.
   const [open, setOpen] = useState<PanelKey | null>(null);
   const toggle = (key: PanelKey) => setOpen((cur) => (cur === key ? null : key));
   const close = () => setOpen(null);
+
+  // One choice shared by the cash, card and loan lists, remembered between visits.
+  const [sort, setSort] = useState<AccountSort>(readSavedSort);
+  const changeSort = (next: AccountSort) => { setSort(next); saveSort(next); };
 
   const overBudget = data.leftToSpend < 0;
   const monthStart = shortDate(`${data.date.slice(0, 8)}01`);
@@ -235,7 +305,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
         />
       </section>
 
-      {open && TOP_PANELS.includes(open) && <PanelBody open={open} data={data} onClose={close} />}
+      {open && TOP_PANELS.includes(open) && <PanelBody open={open} data={data} sort={sort} onSort={changeSort} onClose={close} />}
 
       <section className="ti-grid ti-grid--balances">
         <StatCard
@@ -263,7 +333,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
         />
       </section>
 
-      {open && BOTTOM_PANELS.includes(open) && <PanelBody open={open} data={data} onClose={close} />}
+      {open && BOTTOM_PANELS.includes(open) && <PanelBody open={open} data={data} sort={sort} onSort={changeSort} onClose={close} />}
 
       <MonthlySpendingCard data={data} />
 
@@ -279,7 +349,9 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
 }
 
 export function InsightsPage() {
-  const { data, isLoading, isError, refetch, isFetching } = useTodayInsights();
+  const { data, isLoading, isError, isFetching } = useTodayInsights();
+  const refresh = useRefreshLiveBalances();
+  const busy = isFetching || refresh.isPending;
 
   return (
     <div className="ti-page">
@@ -287,15 +359,20 @@ export function InsightsPage() {
         <div>
           <h1 className="ti-title">
             Today's Insights
-            <PageInfoTooltip content="Live from your connected banks via Plaid. Transfers between your own accounts and credit-card payments are left out of spending so nothing counts twice. Nothing here is stored — it is pulled fresh each visit." />
+            <PageInfoTooltip content="From your connected banks via Plaid. Balances load from Plaid's saved copy, usually updated about once a day; press Refresh to read them live from your banks. New transactions arrive on Plaid's own schedule. Transfers between your own accounts and credit-card payments are left out of spending so nothing counts twice. Nothing here is stored." />
           </h1>
           {data && <div className="ti-subtitle">{longDate(data.date)}</div>}
         </div>
         <div className="ti-header__right">
           {data?.environment === 'sandbox' && <span className="ti-pill ti-pill--sandbox">Sandbox · test data</span>}
           {data?.hasLinkedItems && (
-            <button className="btn btn--ghost" onClick={() => refetch()} disabled={isFetching}>
-              {isFetching ? 'Refreshing…' : 'Refresh'}
+            <button
+              className="btn btn--ghost"
+              onClick={() => refresh.mutate(localDateString())}
+              disabled={busy}
+              title="Reads live balances from your banks. Can take a few seconds."
+            >
+              {busy ? 'Refreshing…' : 'Refresh'}
             </button>
           )}
         </div>
@@ -303,6 +380,8 @@ export function InsightsPage() {
 
       {isLoading && <p className="ti-empty">Loading today…</p>}
       {isError && <p className="ti-error">Couldn't load insights. Is the API running?</p>}
+      {refresh.isError && <p className="ti-error" role="alert">Couldn't refresh your balances. Please try again.</p>}
+      {data && <LiveBalanceNotice items={data.items} />}
 
       {data && !data.hasLinkedItems && (
         <section className="ti-hero">

@@ -608,4 +608,76 @@ public class PlaidServiceTests
         Assert.True(result.HasLinkedItems);
         Assert.Equal(expected, Assert.Single(result.Items).Health);
     }
+
+    // ── GetTodayInsightsAsync, live balances (the Refresh button) ─
+
+    [Fact]
+    public async Task GetTodayInsightsAsync_ByDefault_NeverMakesTheBilledLiveCall()
+    {
+        GivenBank(Item(), [Checking(1200m)], []);
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today);
+
+        _plaid.Verify(p => p.GetLiveAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Null(Assert.Single(result.Items).LiveBalance);
+    }
+
+    [Fact]
+    public async Task GetTodayInsightsAsync_WithLiveBalances_UsesTheBanksOwnFigureAndCallsOncePerBank()
+    {
+        GivenBank(Item(), [Checking(1200m)], []);
+        _plaid.Setup(p => p.GetLiveAccountsAsync("access-1", It.IsAny<CancellationToken>())).ReturnsAsync(new[] { Checking(950m) });
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today, liveBalances: true);
+
+        Assert.Equal(950m, result.CashTotal);
+        Assert.True(Assert.Single(result.Items).LiveBalance);
+        _plaid.Verify(p => p.GetLiveAccountsAsync("access-1", It.IsAny<CancellationToken>()), Times.Once);
+        _plaid.Verify(p => p.GetAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    public static TheoryData<Exception> LiveFailures => new()
+    {
+        new PlaidApiException("Too many balance checks.", "RATE_LIMIT_EXCEEDED", "BALANCE_LIMIT"),
+        new TaskCanceledException("timed out"),
+        new HttpRequestException("no connection")
+    };
+
+    [Theory]
+    [MemberData(nameof(LiveFailures))]
+    public async Task GetTodayInsightsAsync_WhenTheLiveCallFails_ShowsTheSavedBalanceAndSaysSo(Exception failure)
+    {
+        GivenBank(Item(), [Checking(1200m)], []);
+        _plaid.Setup(p => p.GetLiveAccountsAsync("access-1", It.IsAny<CancellationToken>())).ThrowsAsync(failure);
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today, liveBalances: true);
+
+        Assert.Equal(1200m, result.CashTotal);
+        var status = Assert.Single(result.Items);
+        Assert.Equal(PlaidItemHealth.Ready, status.Health);
+        Assert.False(status.LiveBalance);
+        Assert.False(string.IsNullOrWhiteSpace(status.Message));
+    }
+
+    [Fact]
+    public async Task GetTodayInsightsAsync_WithLiveBalances_WhenTheBankNeedsALogin_ReportsReauth()
+    {
+        GivenBank(Item(), [Checking(1200m)], []);
+        _plaid.Setup(p => p.GetLiveAccountsAsync("access-1", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PlaidApiException("log in", "ITEM_ERROR", "ITEM_LOGIN_REQUIRED"));
+
+        var result = await _service.GetTodayInsightsAsync(_userId, Today, liveBalances: true);
+
+        Assert.Equal(PlaidItemHealth.ReauthRequired, Assert.Single(result.Items).Health);
+    }
+
+    [Fact]
+    public async Task GetBalanceSummaryAsync_ForSnapshotsAndPortfolio_NeverMakesTheBilledLiveCall()
+    {
+        GivenBank(Item(), [Checking(1200m)], []);
+
+        await _service.GetBalanceSummaryAsync(_userId);
+
+        _plaid.Verify(p => p.GetLiveAccountsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

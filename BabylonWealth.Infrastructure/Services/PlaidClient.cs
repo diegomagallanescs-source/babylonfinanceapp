@@ -7,11 +7,17 @@ using Microsoft.Extensions.Options;
 
 namespace BabylonWealth.Infrastructure.Services;
 
-/// <summary>Plaid REST client. Plain HttpClient + JSON — the surface we use is five endpoints.</summary>
+/// <summary>Plaid REST client. Plain HttpClient + JSON — the surface we use is six endpoints.</summary>
 public class PlaidClient : IPlaidClient
 {
     private const string ApiVersion = "2020-09-14";
     private const int PageSize = 500;
+
+    /// <summary>
+    /// Some Capital One Items and all Apple Cards have no real-time balance; Plaid rejects the live call for them
+    /// unless told how old a balance may be. Every other bank ignores this.
+    /// </summary>
+    private const int OldestAcceptedBalanceDays = 7;
 
     private readonly HttpClient _http;
     private readonly PlaidOptions _options;
@@ -61,6 +67,22 @@ public class PlaidClient : IPlaidClient
     public async Task<IReadOnlyList<PlaidAccount>> GetAccountsAsync(string accessToken, CancellationToken ct = default)
     {
         using var doc = await PostAsync("/accounts/get", new { access_token = accessToken }, ct);
+        return doc.RootElement.GetProperty("accounts").EnumerateArray().Select(ParseAccount).ToList();
+    }
+
+    public async Task<IReadOnlyList<PlaidAccount>> GetLiveAccountsAsync(string accessToken, CancellationToken ct = default)
+    {
+        var body = new
+        {
+            access_token = accessToken,
+            options = new
+            {
+                min_last_updated_datetime = DateTime.UtcNow.AddDays(-OldestAcceptedBalanceDays)
+                    .ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
+            }
+        };
+
+        using var doc = await PostAsync("/accounts/balance/get", body, ct);
         return doc.RootElement.GetProperty("accounts").EnumerateArray().Select(ParseAccount).ToList();
     }
 

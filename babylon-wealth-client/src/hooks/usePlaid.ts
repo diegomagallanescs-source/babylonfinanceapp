@@ -14,15 +14,33 @@ export function localDateString(d = new Date()): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+const todayKey = (date: string) => ['plaid', 'insights', date];
+
+/** Loads with Plaid's saved balances (free). For live ones see useRefreshLiveBalances. */
 export function useTodayInsights() {
   const date = localDateString();
   return useQuery({
-    queryKey: ['plaid', 'insights', date],
+    queryKey: todayKey(date),
     queryFn: () => fetchTodayInsights(date),
-    staleTime: 60_000,
+    // After a live refresh, hold those balances for a while: an automatic refetch (coming back to the tab,
+    // for example) would replace them with Plaid's older saved ones.
+    staleTime: (query) => (query.state.data?.items.some((i) => i.liveBalance) ? 30 * 60_000 : 60_000),
     // Plaid prepares a freshly linked bank in the background; poll until every bank is ready.
     refetchInterval: (query) =>
       query.state.data?.items.some((i) => i.health === 'Preparing') ? 5_000 : false,
+  });
+}
+
+/** The Refresh button: live balances from every linked bank. Plaid bills each call, so never run this automatically. */
+export function useRefreshLiveBalances() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (date: string) => fetchTodayInsights(date, true),
+    onSuccess: async (data, date) => {
+      // An ordinary load still in flight would overwrite the live balances when it lands.
+      await qc.cancelQueries({ queryKey: todayKey(date) });
+      qc.setQueryData(todayKey(date), data);
+    },
   });
 }
 

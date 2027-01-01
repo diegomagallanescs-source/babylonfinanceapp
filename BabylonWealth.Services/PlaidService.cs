@@ -192,7 +192,7 @@ public class PlaidService : IPlaidService
             .ToList();
     }
 
-    public async Task<TodayInsightsResponseDto> GetTodayInsightsAsync(Guid userId, DateOnly today)
+    public async Task<TodayInsightsResponseDto> GetTodayInsightsAsync(Guid userId, DateOnly today, bool liveBalances = false)
     {
         var items = await CurrentEnvironmentItemsAsync(userId);
         if (items.Count == 0)
@@ -210,7 +210,7 @@ public class PlaidService : IPlaidService
 
         // Late in a 31-day month the 1st is further back than the 30-day window, so pull whichever is older.
         var fetchStart = monthStart < windowStart ? monthStart : windowStart;
-        var loads = await Task.WhenAll(items.Select(i => LoadItemAsync(i, fetchStart, today)));
+        var loads = await Task.WhenAll(items.Select(i => LoadItemAsync(i, fetchStart, today, liveBalances)));
 
         var accounts = loads.SelectMany(l => l.Accounts).ToList();
         var accountNames = accounts.ToDictionary(a => a.AccountId, a => a.Name, StringComparer.Ordinal);
@@ -300,18 +300,22 @@ public class PlaidService : IPlaidService
             .ToList();
 
     /// <summary>Pulls one bank. A failing bank degrades to a status row — it never fails the whole page.</summary>
-    private async Task<ItemLoad> LoadItemAsync(PlaidItem item, DateOnly start, DateOnly end)
+    private async Task<ItemLoad> LoadItemAsync(PlaidItem item, DateOnly start, DateOnly end, bool liveBalances)
     {
         try
         {
             var accessToken = _protector.Unprotect(item.EncryptedAccessToken);
-            var accountsTask = _plaid.GetAccountsAsync(accessToken);
+            var accountsTask = LoadBalancesAsync(accessToken, liveBalances);
             var txnsTask = _plaid.GetTransactionsAsync(accessToken, start, end);
             await Task.WhenAll(accountsTask, txnsTask);
 
-            var accounts = MapAccounts(item, accountsTask.Result);
+            var (plaidAccounts, liveError) = accountsTask.Result;
+            var status = Status(item, PlaidItemHealth.Ready, liveError) with
+            {
+                LiveBalance = liveBalances ? liveError is null : null
+            };
 
-            return new ItemLoad(Status(item, PlaidItemHealth.Ready, null), accounts, SpendingCategoryRules.Apply(txnsTask.Result));
+            return new ItemLoad(status, MapAccounts(item, plaidAccounts), SpendingCategoryRules.Apply(txnsTask.Result));
         }
         catch (PlaidApiException ex)
         {
@@ -323,6 +327,32 @@ public class PlaidService : IPlaidService
             };
             return new ItemLoad(Status(item, health, ex.Message), [], []);
         }
+    }
+
+    /// <summary>
+    /// Live balances when asked for, otherwise Plaid's saved ones. If the bank can't answer live (too slow, rate
+    /// limited, not supported) this falls back to the saved balances and returns the reason in LiveError.
+    /// </summary>
+    private async Task<(IReadOnlyList<PlaidAccount> Accounts, string? LiveError)> LoadBalancesAsync(string accessToken, bool live)
+    {
+        string? liveError = null;
+        if (live)
+        {
+            try
+            {
+                return (await _plaid.GetLiveAccountsAsync(accessToken), null);
+            }
+            catch (PlaidApiException ex) when (ex.ErrorCode != "ITEM_LOGIN_REQUIRED")
+            {
+                liveError = ex.Message;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                liveError = "The bank could not be reached in time.";
+            }
+        }
+
+        return (await _plaid.GetAccountsAsync(accessToken), liveError);
     }
 
     private static List<PlaidAccountDto> MapAccounts(PlaidItem item, IEnumerable<PlaidAccount> accounts) =>
