@@ -8,11 +8,12 @@ import type {
   PlaidItemStatusDto,
   TodayInsightsResponseDto,
 } from '../../types/plaid';
-import { NEXT_SORT, SORT_LABEL, readSavedSort, saveSort, sortAccounts, type AccountSort } from './accountSort';
 import { cashLabel } from './cashLabels';
 import { longDate, shortDate } from './dates';
 import { MonthCategoriesCard } from './MonthCategoriesCard';
 import { MonthlySpendingCard } from './MonthlySpendingCard';
+import { SortButton } from './SortButton';
+import { sortByAmount, useSavedSort, type SortOrder } from './sortOrder';
 import { TransactionList } from './TransactionList';
 import './InsightsPage.css';
 
@@ -92,22 +93,6 @@ function BalanceList({ accounts, empty }: { accounts: PlaidAccountDto[]; empty: 
     <ul className="ti-acct-list">
       {accounts.map((a) => <AccountRow key={`${a.itemId}-${a.accountId}`} a={a} amount={a.current} />)}
     </ul>
-  );
-}
-
-/** Cycles by bank → highest first → lowest first. Hidden when there is nothing to reorder. */
-function SortButton({ count, sort, onSort }: { count: number; sort: AccountSort; onSort: (s: AccountSort) => void }) {
-  if (count < 2) return null;
-  const next = NEXT_SORT[sort];
-  return (
-    <button
-      type="button"
-      className="btn btn--ghost"
-      onClick={() => onSort(next)}
-      title={`Switch to: ${SORT_LABEL[next]}`}
-    >
-      Sort: {SORT_LABEL[sort]}
-    </button>
   );
 }
 
@@ -200,14 +185,16 @@ function DetailPanel({ panel, title, total, action, onClose, children }: {
 function PanelBody({ open, data, sort, onSort, onClose }: {
   open: PanelKey;
   data: TodayInsightsResponseDto;
-  sort: AccountSort;
-  onSort: (s: AccountSort) => void;
+  sort: SortOrder;
+  onSort: (next: SortOrder) => void;
   onClose: () => void;
 }) {
-  const ofType = (type: string) => sortAccounts(data.accounts.filter((a) => a.type === type), sort);
+  const ofType = (type: string) => sortByAmount(data.accounts.filter((a) => a.type === type), (a) => a.current, sort);
   const withBalance = (type: string) => ofType(type).filter((a) => (a.current ?? 0) !== 0);
 
-  const sortButton = (accounts: PlaidAccountDto[]) => <SortButton count={accounts.length} sort={sort} onSort={onSort} />;
+  const sortButton = (accounts: PlaidAccountDto[]) => (
+    <SortButton count={accounts.length} order={sort} defaultLabel="By bank" onChange={onSort} />
+  );
 
   switch (open) {
     case 'month':
@@ -267,8 +254,7 @@ function Dashboard({ data }: { data: TodayInsightsResponseDto }) {
   const close = () => setOpen(null);
 
   // One choice shared by the cash, card and loan lists, remembered between visits.
-  const [sort, setSort] = useState<AccountSort>(readSavedSort);
-  const changeSort = (next: AccountSort) => { setSort(next); saveSort(next); };
+  const [sort, changeSort] = useSavedSort('babylon_account_sort');
 
   const overBudget = data.leftToSpend < 0;
   const monthStart = shortDate(`${data.date.slice(0, 8)}01`);

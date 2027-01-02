@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { formatCurrency } from '../../utils/format';
 import type { TodayInsightsResponseDto } from '../../types/plaid';
 import { monthName } from './dates';
+import { SortButton } from './SortButton';
+import { sortByAmount, useSavedSort } from './sortOrder';
 import { TransactionList } from './TransactionList';
 
 /** Where this month's money went, by category. Click a category to see the charges inside it. */
 export function MonthCategoriesCard({ data }: { data: TodayInsightsResponseDto }) {
   const [openCategory, setOpenCategory] = useState<string | null>(null);
+  // One choice for every category, remembered between visits.
+  const [sort, setSort] = useSavedSort('babylon_category_sort');
 
   const categories = data.monthCategories;
   const maxShare = Math.max(...categories.map((c) => c.share), 0.0001);
@@ -48,7 +52,15 @@ export function MonthCategoriesCard({ data }: { data: TodayInsightsResponseDto }
 
                 {isOpen && (
                   <div id={panelId} className="ti-cat__detail">
-                    <TransactionList items={charges} empty="No charges in this category." />
+                    <div className="ti-cat__sort">
+                      <SortButton count={charges.length} order={sort} defaultLabel="Newest first" onChange={setSort} />
+                    </div>
+                    {/* The key starts a re-sorted list back at the top instead of wherever it was scrolled to. */}
+                    <TransactionList
+                      key={sort}
+                      items={sortByAmount(charges, (t) => t.amount, sort)}
+                      empty="No charges in this category."
+                    />
                   </div>
                 )}
               </li>
